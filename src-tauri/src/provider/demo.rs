@@ -152,6 +152,9 @@ impl QuoteProvider for DemoProvider {
 fn history_walk(instrument: &Instrument, range: ChartRange, detail: bool, price: f64, now: i64) -> Vec<(i64, f64)> {
     // (step in seconds, number of points, volatility multiplier)
     let (step, count, scale) = match range {
+        // Hourly-like detail on one year, daily beyond (fictional data only).
+        ChartRange::Year if detail => (5 * 3600, 1752, 3.5),
+        ChartRange::Ytd if detail => (5 * 3600, (((now / DAY) as f64 % 365.2425) * 4.8).max(10.0) as i64, 3.5),
         ChartRange::FiveYears if detail => (DAY, 1260, 6.0),
         ChartRange::All if detail => (DAY, 5000, 6.0),
         ChartRange::Day | ChartRange::FiveDays => (900, 130, 1.5),

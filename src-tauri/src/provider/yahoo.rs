@@ -94,17 +94,51 @@ impl QuoteProvider for YahooProvider {
     }
 
     async fn fetch_history(&self, symbol: &str, range: ChartRange, detail: bool) -> Result<History, ProviderError> {
+        if !detail {
+            let (range_param, interval) = history_params(range);
+            return self.history_request(symbol, range, &[("range", range_param), ("interval", interval)]).await;
+        }
+        // The large chart gets the finest data Yahoo keeps: hourly points for
+        // the last two years (its limit), daily points before.
+        match range {
+            ChartRange::Ytd => self.history_request(symbol, range, &[("range", "ytd"), ("interval", "60m")]).await,
+            ChartRange::Year => self.history_request(symbol, range, &[("range", "1y"), ("interval", "60m")]).await,
+            ChartRange::FiveYears | ChartRange::All => {
+                let now = now_unix().to_string();
+                // `range=max` falls back to monthly points whatever the
+                // interval: explicit dates give the full daily history.
+                let daily_query: Vec<(&str, &str)> = if range == ChartRange::All {
+                    vec![("period1", "0"), ("period2", &now), ("interval", "1d")]
+                } else {
+                    vec![("range", "5y"), ("interval", "1d")]
+                };
+                let (daily, hourly) = tokio::join!(
+                    self.history_request(symbol, range, &daily_query),
+                    self.history_request(symbol, range, &[("range", "2y"), ("interval", "60m")]),
+                );
+                let daily = daily?;
+                Ok(match hourly {
+                    Ok(hourly) => merge_histories(daily, hourly),
+                    Err(_) => daily,
+                })
+            }
+            _ => {
+                let (range_param, interval) = history_params(range);
+                self.history_request(symbol, range, &[("range", range_param), ("interval", interval)]).await
+            }
+        }
+    }
+}
+
+impl YahooProvider {
+    async fn history_request(
+        &self,
+        symbol: &str,
+        range: ChartRange,
+        query: &[(&str, &str)],
+    ) -> Result<History, ProviderError> {
         let url = format!("{CHART_URL}{}", encode_path(symbol));
-        let now = now_unix().to_string();
-        // `range=max` falls back to monthly points whatever the interval:
-        // explicit dates give the full daily history.
-        let query: Vec<(&str, &str)> = if range == ChartRange::All && detail {
-            vec![("period1", "0"), ("period2", &now), ("interval", "1d")]
-        } else {
-            let (range_param, interval) = history_params(range, detail);
-            vec![("range", range_param), ("interval", interval)]
-        };
-        let (status, body) = self.get_text(&url, &query).await?;
+        let (status, body) = self.get_text(&url, query).await?;
         if status >= 400 && status != 404 {
             return Err(ProviderError::Network(format!("HTTP {status}")));
         }
@@ -112,11 +146,18 @@ impl QuoteProvider for YahooProvider {
     }
 }
 
-/// Yahoo `range` and `interval` for a period: about 100 to 250 points each
-/// for the small charts, one point per day over 5 years with `detail`.
-fn history_params(range: ChartRange, detail: bool) -> (&'static str, &'static str) {
+/// Keeps the coarse points older than the first fine point, then the fine
+/// points. The reference price stays the coarse one (start of the period).
+pub fn merge_histories(coarse: History, fine: History) -> History {
+    let Some(start) = fine.points.first().map(|p| p.0) else { return coarse };
+    let mut points: Vec<(i64, f64)> = coarse.points.into_iter().filter(|p| p.0 < start).collect();
+    points.extend(fine.points);
+    History { points, ..coarse }
+}
+
+/// Yahoo `range` and `interval` for the small charts: about 100 to 250 points.
+fn history_params(range: ChartRange) -> (&'static str, &'static str) {
     match range {
-        ChartRange::FiveYears if detail => ("5y", "1d"),
         ChartRange::Day => ("1d", "2m"),
         ChartRange::FiveDays => ("5d", "15m"),
         ChartRange::Month => ("1mo", "60m"),
@@ -497,6 +538,21 @@ mod tests {
             parse_history(NOT_FOUND, "NOPE", ChartRange::Year),
             Err(ProviderError::NotFound("NOPE".into()))
         );
+    }
+
+    #[test]
+    fn merge_keeps_older_coarse_points_then_fine_ones() {
+        let h = |reference: f64, points: Vec<(i64, f64)>| History {
+            symbol: "X".into(),
+            range: ChartRange::All,
+            reference_price: reference,
+            points,
+        };
+        let merged = merge_histories(h(1.0, vec![(0, 1.0), (10, 2.0), (20, 3.0)]), h(9.0, vec![(15, 2.5), (16, 2.6)]));
+        assert_eq!(merged.points, vec![(0, 1.0), (10, 2.0), (15, 2.5), (16, 2.6)]);
+        assert_eq!(merged.reference_price, 1.0);
+        let unchanged = merge_histories(h(1.0, vec![(0, 1.0)]), h(9.0, vec![]));
+        assert_eq!(unchanged.points, vec![(0, 1.0)]);
     }
 
     #[test]

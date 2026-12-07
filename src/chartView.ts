@@ -63,15 +63,22 @@ export function nearestIndex(xs: number[], x: number): number {
   return Math.abs(xs[hi] - x) < Math.abs(xs[lo] - x) ? hi : lo;
 }
 
-const INTRADAY: ChartRange[] = ["Day", "FiveDays", "Month"];
-
-/** Date of a point: with the time on intraday periods, the full date otherwise. */
-export function formatPointDate(t: number, range: ChartRange): string {
+/**
+ * Date of a point: the time alone on 1D, the date with the time for
+ * intraday points (hourly or finer), the date alone for daily points.
+ */
+export function formatPointDate(t: number, range: ChartRange, intraday: boolean): string {
   const d = new Date(t * 1000);
-  if (range === "Day") return d.toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false });
+  const time = d.toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false });
+  if (range === "Day") return time;
   const date = d.toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
-  if (!INTRADAY.includes(range)) return date;
-  return `${date}, ${d.toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false })}`;
+  return intraday ? `${date}, ${time}` : date;
+}
+
+/** Whether a point is part of intraday data: a neighbor closer than 20 hours. */
+export function isIntradayPoint(points: [number, number][], i: number): boolean {
+  const near = (j: number) => j >= 0 && j < points.length && Math.abs(points[j][0] - points[i][0]) < 20 * 3600;
+  return near(i - 1) || near(i + 1);
 }
 
 /** Short date for the horizontal axis. */
@@ -253,7 +260,7 @@ export class ChartView {
     this.change.textContent = `${arrow(dir)} ${formatChange({ change, changePercent, priceHint: hint })} ${at ? "since start" : label}`;
     this.change.dataset.dir = dir;
     this.when.textContent = at
-      ? formatPointDate(at[0], range)
+      ? formatPointDate(at[0], range, isIntradayPoint(points, this.cursor!))
       : `${marketLabel(quote.marketState)}, last trade ${formatTime(quote.marketTime)}`;
 
     const g = this.geometry;

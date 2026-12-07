@@ -100,6 +100,7 @@ export interface Diagnostics {
 export type AppEvent =
   | "snapshot"
   | "window-shown"
+  | "window-hidden"
   | "open-settings"
   | "pinned-changed"
   | "autostart-changed";

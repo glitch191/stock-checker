@@ -99,6 +99,8 @@ pub fn hide(app: &AppHandle) {
     if let Some(win) = main_window(app) {
         let _ = win.hide();
     }
+    // The interface goes back to the watchlist while hidden.
+    let _ = app.emit("window-hidden", ());
 }
 
 pub fn toggle(app: &AppHandle) {

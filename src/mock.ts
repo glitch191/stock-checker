@@ -153,6 +153,8 @@ export function createMockApi(): Api {
     for (const h of listeners.get(event) ?? []) h(payload);
   };
   const changed = () => emit("snapshot", snapshot());
+  // Lets layout checks play backend events from the console, e.g. __emit("window-hidden").
+  (window as unknown as { __emit: typeof emit }).__emit = emit;
 
   return {
     getSnapshot: async () => snapshot(),

@@ -113,6 +113,7 @@ class App {
 
     api.on<Snapshot>("snapshot", (s) => this.render(s));
     api.on("window-shown", () => void this.reload());
+    api.on("window-hidden", () => this.goHome());
     api.on("open-settings", () => this.showView("settings"));
     api.on<boolean>("pinned-changed", (p) => this.setPinned(p));
     api.on<boolean>("autostart-changed", (v) => this.settings.setAutostart(v));
@@ -185,6 +186,15 @@ class App {
     if (this.view === "chart") this.renderChart();
   }
 
+  /** Closing the window forgets where the user was: next time opens on the watchlist. */
+  private goHome(): void {
+    if (this.view !== "list") this.showView("list");
+    this.search.reset();
+    this.watchlist.collapse();
+    if (this.diagnostics.open) this.diagnostics.toggle();
+    this.scroll.scrollTop = 0;
+  }
+
   private openChart(symbol: string): void {
     const row = this.snapshot?.rows.find((r) => r.item.symbol === symbol);
     if (!row?.quote) return;
@@ -212,7 +222,9 @@ class App {
         range,
         points: view?.points ?? [],
         reference: view?.reference ?? quote.price,
-        evenly: true,
+        // Index spacing hides nights on 5D and 1M; longer periods mix daily
+        // and hourly points, so they stay on a time scale.
+        evenly: range === "FiveDays" || range === "Month",
         error: view ? null : (entry?.error ?? null),
       };
     }

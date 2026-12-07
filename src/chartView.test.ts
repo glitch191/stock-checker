@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chartGeometry, formatAxisDate, formatPointDate, nearestIndex } from "./chartView";
+import { chartGeometry, formatAxisDate, formatPointDate, isIntradayPoint, nearestIndex } from "./chartView";
 
 describe("chartGeometry", () => {
   it("spans the width and keeps the reference in range", () => {
@@ -50,12 +50,28 @@ describe("nearestIndex", () => {
   });
 });
 
+describe("isIntradayPoint", () => {
+  it("tells hourly points from daily ones in mixed data", () => {
+    const day = 86400;
+    const points: [number, number][] = [
+      [0, 1],
+      [day, 1],
+      [2 * day, 1],
+      [2 * day + 3600, 1],
+    ];
+    expect(isIntradayPoint(points, 0)).toBe(false);
+    expect(isIntradayPoint(points, 1)).toBe(false);
+    expect(isIntradayPoint(points, 2)).toBe(true);
+    expect(isIntradayPoint(points, 3)).toBe(true);
+  });
+});
+
 describe("dates", () => {
   const t = Date.UTC(2026, 2, 12, 16, 0) / 1000;
   it("shows the day for daily periods and the year on long ones", () => {
-    expect(formatPointDate(t, "Year")).toMatch(/2026/);
-    expect(formatPointDate(t, "Year")).not.toMatch(/:/);
-    expect(formatPointDate(t, "FiveDays")).toMatch(/:/);
+    expect(formatPointDate(t, "Year", false)).toMatch(/2026/);
+    expect(formatPointDate(t, "Year", false)).not.toMatch(/:/);
+    expect(formatPointDate(t, "Year", true)).toMatch(/:/);
     expect(formatAxisDate(t, "All")).toMatch(/2026/);
   });
 });
