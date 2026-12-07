@@ -89,6 +89,23 @@ function makeHistory(quote: Quote, range: ChartRange, detail = false): History {
   if (detail && range === "All") [step, count, sigma] = [day, 5000, 0.012];
   const rnd = seeded(quote.symbol.length * 131 + range.length * 977 + Math.round(quote.price));
   const now = quote.marketTime;
+  // Large 1Y chart of a stock: hourly bars on weekdays only, like the real
+  // source, to check the trading-day scale.
+  if (detail && range === "Year" && quote.kind !== "Crypto") {
+    const bars: [number, number][] = [];
+    let price = quote.price;
+    const today = Math.floor(now / day);
+    for (let d = 0; d < 365; d++) {
+      const weekday = new Date((today - d) * day * 1000).getUTCDay();
+      if (weekday === 0 || weekday === 6) continue;
+      for (let h = 6; h >= 0; h--) {
+        bars.push([(today - d) * day + 14.5 * 3600 + h * 3600, price]);
+        price /= 1 + 0.0004 + (rnd() - 0.5) * 0.006;
+      }
+    }
+    bars.reverse();
+    return { symbol: quote.symbol, range, referencePrice: bars[0][1], points: bars };
+  }
   const points: [number, number][] = [];
   let p = quote.price;
   for (let i = 0; i < count; i++) {

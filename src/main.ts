@@ -222,9 +222,9 @@ class App {
         range,
         points: view?.points ?? [],
         reference: view?.reference ?? quote.price,
-        // Index spacing hides nights on 5D and 1M; longer periods mix daily
-        // and hourly points, so they stay on a time scale.
-        evenly: range === "FiveDays" || range === "Month",
+        // Trading-day scale: nights and weekends take no room, and days with
+        // hourly points are as wide as days with a single daily point.
+        evenly: true,
         error: view ? null : (entry?.error ?? null),
       };
     }

@@ -12,7 +12,10 @@ export interface ChartData {
   /** Empty while the history loads or when it is unavailable. */
   points: [number, number][];
   reference: number;
-  /** Space points by index (multi-day periods) instead of by time. */
+  /**
+   * Multi-day periods: every trading day gets the same width and its points
+   * share it evenly, so nights and weekends take no room. Otherwise time scale.
+   */
   evenly: boolean;
   error: string | null;
 }
@@ -28,6 +31,29 @@ export interface ChartGeometry {
 }
 
 const PAD = 6; // percent of the height kept free above and below the line
+const DAY = 86400;
+
+/**
+ * Horizontal positions on a trading-day scale: one unit per calendar day that
+ * has data (UTC, which keeps North American sessions on one day), split evenly
+ * between that day's points. Daily and hourly points can be mixed.
+ */
+export function sessionXs(points: [number, number][]): number[] {
+  const n = points.length;
+  const xs: number[] = [];
+  let unit = 0;
+  for (let i = 0; i < n; ) {
+    const day = Math.floor(points[i][0] / DAY);
+    let j = i;
+    while (j < n && Math.floor(points[j][0] / DAY) === day) j++;
+    const k = j - i;
+    for (let m = 0; m < k; m++) xs.push(unit + m / k);
+    unit++;
+    i = j;
+  }
+  const max = xs[n - 1] || 1;
+  return xs.map((x) => (x / max) * 100);
+}
 
 export function chartGeometry(points: [number, number][], reference: number, evenly: boolean): ChartGeometry | null {
   const n = points.length;
@@ -43,7 +69,7 @@ export function chartGeometry(points: [number, number][], reference: number, eve
   const tSpan = points[n - 1][0] - t0 || 1;
   const y = (v: number) => PAD + (1 - (v - lo) / span) * (100 - 2 * PAD);
   return {
-    xs: points.map(([t], i) => (evenly ? (i / (n - 1)) * 100 : ((t - t0) / tSpan) * 100)),
+    xs: evenly ? sessionXs(points) : points.map(([t]) => ((t - t0) / tSpan) * 100),
     ys: points.map(([, v]) => y(v)),
     lo,
     hi,

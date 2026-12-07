@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chartGeometry, formatAxisDate, formatPointDate, isIntradayPoint, nearestIndex } from "./chartView";
+import { chartGeometry, formatAxisDate, formatPointDate, isIntradayPoint, nearestIndex, sessionXs } from "./chartView";
 
 describe("chartGeometry", () => {
   it("spans the width and keeps the reference in range", () => {
@@ -37,6 +37,24 @@ describe("chartGeometry", () => {
 
   it("needs two points", () => {
     expect(chartGeometry([[0, 1]], 1, false)).toBeNull();
+  });
+});
+
+describe("sessionXs", () => {
+  it("gives every day the same width, whatever its number of points", () => {
+    const day = 86400;
+    const open = 14.5 * 3600;
+    const xs = sessionXs([
+      [0 * day + open, 1],
+      // Weekend skipped: the next day still comes right after.
+      [3 * day + open, 1],
+      [4 * day + open, 1],
+      [4 * day + open + 3600, 1],
+      [4 * day + open + 7200, 1],
+      [4 * day + open + 10800, 1],
+      [5 * day + open, 1],
+    ]);
+    expect(xs.map((x) => Math.round(x * 100) / 100)).toEqual([0, 33.33, 66.67, 75, 83.33, 91.67, 100]);
   });
 });
 
