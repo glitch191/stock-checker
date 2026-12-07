@@ -2,20 +2,37 @@
 
 A small Windows app that lives in the notification area (system tray) and shows a watchlist of stocks and cryptocurrencies in a compact window anchored to the bottom-right corner of the screen.
 
-![Stock Checker window showing six fictional symbols with prices, daily changes and intraday charts](docs/screenshots/main-view.png)
+<p align="center">
+  <img src="docs/screenshots/main-view.png" width="32%" alt="Watchlist in the dark theme: six fictional symbols with prices, daily changes and intraday charts">
+  <img src="docs/screenshots/chart-view.png" width="32%" alt="Large one-year chart of a fictional symbol, with the price and date of the point under the pointer">
+  <img src="docs/screenshots/light-theme.png" width="32%" alt="Watchlist in the light theme over five days, with the detail panel of one symbol open">
+</p>
 
-*The window in demo mode. All companies, symbols and prices in this screenshot are fictional.*
+*Watchlist, large chart and light theme, in demo mode. All companies, symbols and prices in these screenshots are fictional.*
 
 ## Features
 
+**Watchlist**
 - Built-in search by company name or ticker (for example "shopify", "SHOP.TO", "bitcoin"), with suggestions and full keyboard support
 - US (NYSE, NASDAQ), Canadian (TSX, TSXV) stocks and ETFs, and cryptocurrencies
-- Price, daily change, market state (Open, Pre-market, After hours, Closed, 24h) and delay indicator
-- Chart per symbol with the starting price as a dashed line, over 1D (last 24 hours for cryptocurrencies), 5D, 1M, YTD, 1Y, 5Y or the full history; the change and the market breadth follow the chosen period, while alerts and the tray summary stay on the daily change. Clicking a chart opens it large, with the finest data Yahoo keeps (hourly over the last two years, daily before) and the price and date of each point under the pointer or the arrow keys
-- Price alerts shown as Windows notifications, firing once per crossing
+- Price, change, market state (Open, Pre-market, After hours, Closed, 24h) and delay indicator
+- Market breadth bar: symbols up, symbols down and average change
+
+**Charts**
+- Small chart on every row, with the starting price as a dashed line
+- Periods: 1D (last 24 hours for cryptocurrencies), 5D, 1M, YTD, 1Y, 5Y and the full history. The chart, the change and the market breadth follow the chosen period; alerts and the tray summary stay on the daily change
+- Click a chart to open it large: the price, the date and the change since the start of the period are shown for the point under the pointer, or step through points with the arrow keys
+- The large chart uses the finest data Yahoo keeps: hourly points over the last two years, daily points before. Every trading day gets the same width, so nights and weekends take no room
+
+**Alerts and tray**
+- Price and daily change alerts shown as Windows notifications, firing once per crossing
 - Tray tooltip summary and an icon that turns green, red or grey with the average daily change
-- Popup mode (closes when you click elsewhere or press Escape) or pinned mode (always visible); the window always reopens on the watchlist
-- Trading-screen look, dark by default with an optional light theme, plus market breadth (symbols up, down, average change), zoom from 100 % to 200 %, optional start with Windows
+
+**Window**
+- Popup mode (closes when you click elsewhere or press Escape) or pinned mode (always visible)
+- Always reopens on the watchlist, whatever was open when it was closed
+- Trading-screen look, dark by default with an optional light theme, JetBrains Mono for figures
+- Zoom from 100 % to 200 % (125 % by default), optional start with Windows
 
 ## Download
 
@@ -35,7 +52,9 @@ Requirements: Windows 10 or 11 (64-bit) with the Microsoft Edge WebView2 runtime
 
 - Left-click the tray icon to open or close the window; right-click for the menu (Show/Hide, Pin window, Refresh now, Settings, Start with Windows, Quit).
 - Type in the search field (Ctrl + F or `/`), then press Enter or click a result to add it.
-- Click a row (or press Enter on it) to see the day range, edit alerts or remove the symbol. Reorder rows by dragging them, or with Alt + Up and Alt + Down. Delete removes the focused row.
+- Pick a period with the buttons under the market breadth bar (1D to All). The choice is remembered.
+- Click a row (or press Enter on it) to see the day and period ranges, edit alerts, open the large chart or remove the symbol. Reorder rows by dragging them, or with Alt + Up and Alt + Down. Delete removes the focused row.
+- Click a row's small chart to open the large one. Move the pointer over it, or use Left and Right (Shift for bigger steps, Home and End for the ends). Escape or Back returns to the watchlist.
 - Ctrl + plus, Ctrl + minus and Ctrl + mouse wheel change the zoom; Ctrl + 0 returns to 125 %.
 - Ctrl + Shift + D shows diagnostics: display refresh rate, frame times and data source statistics.
 
@@ -43,7 +62,7 @@ The watchlist is limited to 30 symbols. Quotes refresh every 15 seconds by defau
 
 ## Market data
 
-Quotes come from Yahoo Finance through its public, **unofficial** endpoints. No account or key is needed, but these endpoints can change or stop working at any time. TSX and TSXV quotes are typically delayed by 15 minutes. The data is for information only and is not investment advice. You are responsible for respecting Yahoo's terms of use.
+Quotes and price histories come from Yahoo Finance through its public, **unofficial** endpoints. No account or key is needed, but these endpoints can change or stop working at any time. TSX and TSXV quotes are typically delayed by 15 minutes. Histories are loaded only when a period is chosen and kept in memory for 5 minutes (5D) to 6 hours (5Y, All); the detailed full history of an old stock is about 1.6 MB. The data is for information only and is not investment advice. You are responsible for respecting Yahoo's terms of use.
 
 ## Demo mode
 
@@ -61,7 +80,7 @@ cargo test --manifest-path src-tauri/Cargo.toml
 npx tauri build            # portable exe and NSIS installer in src-tauri/target/release
 ```
 
-`npm run dev` alone serves the interface in a browser with fictional data, for layout work. URL options: `?count=0|5|30`, `?search=text`, `?zoom=1.5`, `?expand=ACMA`, `?settings=1`, `?stale=1`.
+`npm run dev` alone serves the interface in a browser with fictional data, for layout work. URL options: `?count=0|5|30`, `?search=text`, `?zoom=1.5`, `?expand=ACMA`, `?chart=ACMA`, `?range=Year`, `?theme=light`, `?settings=1`, `?stale=1`, `?warning=1`, `?diag=1`.
 
 Settings are stored in `%APPDATA%\com.stockchecker.app\settings.json`. No environment configuration is required.
 
@@ -77,9 +96,13 @@ Measured on the release build in demo mode, window hidden, 30 seconds: about 0.1
 
 ```
 src/                    Interface (TypeScript, no framework)
-  main.ts               Window layout, keyboard shortcuts, zoom, sizing
+  main.ts               Window layout, views, keyboard shortcuts, zoom, sizing
   watchlist.ts          Rows, detail panel, alerts editor, reordering
+  periods.ts            Period choices, history cache, change over a period
+  chartView.ts          Large chart with pointer and keyboard readout
+  sparkline.ts          Small row charts
   search.ts             Search with suggestions
+  settingsPanel.ts      Settings view
   mock.ts               Fictional data for the browser preview
 src-tauri/src/          Backend (Rust)
   provider/             Data sources: Yahoo Finance and demo
@@ -92,4 +115,4 @@ scripts/generate-icons.mjs  Generates tray and application icons
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The bundled JetBrains Mono font is under the SIL Open Font License 1.1.
