@@ -1,0 +1,85 @@
+{
+ "count": 7,
+ "quotes": [
+  {
+   "exchange": "CCC",
+   "shortname": "Bitcoin USD",
+   "quoteType": "CRYPTOCURRENCY",
+   "symbol": "BTC-USD",
+   "index": "quotes",
+   "score": 1597971.2,
+   "typeDisp": "Cryptocurrency",
+   "longname": "Bitcoin USD",
+   "exchDisp": "CCC",
+   "isYahooFinance": true
+  },
+  {
+   "exchange": "TOR",
+   "quoteType": "EQUITY",
+   "symbol": "BTCC-B.TO",
+   "index": "quotes",
+   "score": 90588,
+   "typeDisp": "Equity",
+   "longname": "Purpose Bitcoin ETF",
+   "exchDisp": "Toronto",
+   "isYahooFinance": true
+  },
+  {
+   "exchange": "NGM",
+   "shortname": "iShares Bitcoin Trust ETF",
+   "quoteType": "ETF",
+   "symbol": "IBIT",
+   "index": "quotes",
+   "score": 77955,
+   "typeDisp": "ETF",
+   "longname": "iShares Bitcoin Trust ETF",
+   "exchDisp": "NASDAQ",
+   "isYahooFinance": true
+  },
+  {
+   "exchange": "TOR",
+   "quoteType": "EQUITY",
+   "symbol": "BTCC-U.TO",
+   "index": "quotes",
+   "score": 37043,
+   "typeDisp": "Equity",
+   "longname": "Purpose Bitcoin ETF",
+   "exchDisp": "Toronto",
+   "isYahooFinance": true
+  },
+  {
+   "exchange": "CME",
+   "shortname": "Bitcoin Futures,Dec-2026",
+   "quoteType": "FUTURE",
+   "symbol": "BTC=F",
+   "index": "quotes",
+   "score": 34155,
+   "typeDisp": "Futures",
+   "exchDisp": "Chicago Mercantile Exchange",
+   "isYahooFinance": true
+  },
+  {
+   "exchange": "CCC",
+   "shortname": "Bitcoin Cash USD",
+   "quoteType": "CRYPTOCURRENCY",
+   "symbol": "BCH-USD",
+   "index": "quotes",
+   "score": 33801.6,
+   "typeDisp": "Cryptocurrency",
+   "longname": "Bitcoin Cash USD",
+   "exchDisp": "CCC",
+   "isYahooFinance": true
+  },
+  {
+   "exchange": "CME",
+   "shortname": "Micro Bitcoin Futures,Dec-2026",
+   "quoteType": "FUTURE",
+   "symbol": "MBT=F",
+   "index": "quotes",
+   "score": 30129,
+   "typeDisp": "Futures",
+   "exchDisp": "Chicago Mercantile Exchange",
+   "isYahooFinance": true
+  }
+ ]
+}

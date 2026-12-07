@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+src-tauri/target/
+src-tauri/gen/
+
+# Local screenshots used only for verification
+.screenshots/
+
+# Logs and editor files
+*.log
+npm-debug.log*
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Local environment
+.env
+.env.*
+
+# Local assistant configuration
+.claude/

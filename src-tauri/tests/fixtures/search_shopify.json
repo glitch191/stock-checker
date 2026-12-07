@@ -1,0 +1,89 @@
+{
+ "count": 7,
+ "quotes": [
+  {
+   "exchange": "NMS",
+   "shortname": "Shopify Inc.",
+   "quoteType": "EQUITY",
+   "symbol": "SHOP",
+   "index": "quotes",
+   "score": 57354,
+   "typeDisp": "Equity",
+   "longname": "Shopify Inc.",
+   "exchDisp": "NASDAQ",
+   "dispSecIndFlag": true,
+   "isYahooFinance": true
+  },
+  {
+   "exchange": "TOR",
+   "shortname": "SHOPIFY INC",
+   "quoteType": "EQUITY",
+   "symbol": "SHOP.TO",
+   "index": "quotes",
+   "score": 22685,
+   "typeDisp": "Equity",
+   "longname": "Shopify Inc.",
+   "exchDisp": "Toronto",
+   "isYahooFinance": true
+  },
+  {
+   "exchange": "TOR",
+   "shortname": "HARVEST SHOPIFY ENH HIGH INCOME",
+   "quoteType": "ETF",
+   "symbol": "SHPE.TO",
+   "index": "quotes",
+   "score": 20026,
+   "typeDisp": "ETF",
+   "longname": "Harvest Shopify Enhanced High Income Shares ETF",
+   "exchDisp": "Toronto",
+   "isYahooFinance": true
+  },
+  {
+   "exchange": "TOR",
+   "shortname": "SAVVYSHORT -2X SHOPIFY ETF",
+   "quoteType": "ETF",
+   "symbol": "SHPD.TO",
+   "index": "quotes",
+   "score": 20020,
+   "typeDisp": "ETF",
+   "longname": "SavvyShort (-2X) Shopify ETF",
+   "exchDisp": "Toronto",
+   "isYahooFinance": true
+  },
+  {
+   "exchange": "TOR",
+   "shortname": "NINEPOINT SHOPIFY HIGHSHARES ET",
+   "quoteType": "ETF",
+   "symbol": "SHHI.TO",
+   "index": "quotes",
+   "score": 20015,
+   "typeDisp": "ETF",
+   "longname": "Ninepoint Shopify Highshares ETF",
+   "exchDisp": "Toronto",
+   "isYahooFinance": true
+  },
+  {
+   "exchange": "NEO",
+   "shortname": "PURPOSE SHOPIFY (SHOP) YIELD SH",
+   "quoteType": "ETF",
+   "symbol": "SHPY.NE",
+   "index": "quotes",
+   "score": 20007,
+   "typeDisp": "ETF",
+   "exchDisp": "NEO",
+   "isYahooFinance": true
+  },
+  {
+   "exchange": "TOR",
+   "shortname": "SAVVYLONG 2X SHOPIFY ETF",
+   "quoteType": "ETF",
+   "symbol": "SHPU.TO",
+   "index": "quotes",
+   "score": 20010,
+   "typeDisp": "ETF",
+   "longname": "SavvyLong (2X) Shopify ETF",
+   "exchDisp": "Toronto",
+   "isYahooFinance": true
+  }
+ ]
+}
