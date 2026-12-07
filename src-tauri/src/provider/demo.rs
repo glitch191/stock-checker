@@ -2,7 +2,9 @@
 //! a random walk. Used offline, for tests and for README screenshots.
 
 use super::market;
-use super::{now_unix, range_of, AssetKind, MarketState, ProviderError, Quote, QuoteProvider, SearchResult};
+use super::{
+    now_unix, range_of, AssetKind, ChartRange, History, MarketState, ProviderError, Quote, QuoteProvider, SearchResult,
+};
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -127,6 +129,48 @@ impl QuoteProvider for DemoProvider {
             .ok_or_else(|| ProviderError::NotFound(symbol.to_string()))?;
         Ok(self.quote_at(instrument, now_unix()))
     }
+
+    async fn fetch_history(&self, symbol: &str, range: ChartRange) -> Result<History, ProviderError> {
+        let instrument = INSTRUMENTS
+            .iter()
+            .find(|i| i.symbol.eq_ignore_ascii_case(symbol))
+            .ok_or_else(|| ProviderError::NotFound(symbol.to_string()))?;
+        let now = now_unix();
+        let quote = self.quote_at(instrument, now);
+        let points = if range == ChartRange::Day {
+            quote.points
+        } else {
+            history_walk(instrument, range, quote.price, now)
+        };
+        let reference_price = if range == ChartRange::Day { quote.reference_price } else { points[0].1 };
+        Ok(History { symbol: instrument.symbol.to_string(), range, reference_price, points })
+    }
+}
+
+/// Random walk that ends at `price`, built backwards so it joins the live quote.
+/// The seed depends on the symbol and the period, so a period always looks the same.
+fn history_walk(instrument: &Instrument, range: ChartRange, price: f64, now: i64) -> Vec<(i64, f64)> {
+    // (step in seconds, number of points, volatility multiplier)
+    let (step, count, scale) = match range {
+        ChartRange::Day | ChartRange::FiveDays => (900, 130, 1.5),
+        ChartRange::Month => (3600, 150, 3.0),
+        // Approximate day of the year: good enough for fictional data.
+        ChartRange::Ytd => (DAY, ((now / DAY) as f64 % 365.2425).max(2.0) as i64, 6.0),
+        ChartRange::Year => (DAY, 250, 6.0),
+        ChartRange::FiveYears => (7 * DAY, 260, 14.0),
+        ChartRange::All => (30 * DAY, 240, 25.0),
+    };
+    let mut rng = Rng::new(seed(instrument.symbol) ^ (range as u64 + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15));
+    let sigma = instrument.volatility * scale;
+    let drift = sigma * 0.08;
+    let mut points = Vec::with_capacity(count as usize);
+    let mut p = price;
+    for i in 0..count {
+        points.push((now - i * step, p));
+        p /= 1.0 + drift + rng.normal() * sigma;
+    }
+    points.reverse();
+    points
 }
 
 fn seed(symbol: &str) -> u64 {
@@ -187,6 +231,18 @@ mod tests {
         assert_eq!(c.market_state, MarketState::Always);
         let t = block_on(p.fetch_quote("TNDR.V", AssetKind::Stock)).unwrap();
         assert_eq!(t.delayed_minutes, Some(15));
+    }
+
+    #[test]
+    fn history_ends_at_live_price() {
+        let p = DemoProvider::new();
+        for range in [ChartRange::FiveDays, ChartRange::Ytd, ChartRange::All] {
+            let h = block_on(p.fetch_history("QLFD", range)).unwrap();
+            assert!(h.points.len() >= 2);
+            assert!(h.points.windows(2).all(|w| w[0].0 < w[1].0));
+            assert!(h.points.iter().all(|pt| pt.1 > 0.0));
+            assert_eq!(h.reference_price, h.points[0].1);
+        }
     }
 
     #[test]

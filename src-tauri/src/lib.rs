@@ -53,6 +53,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_snapshot,
             commands::search,
+            commands::get_history,
             commands::add_symbol,
             commands::remove_symbol,
             commands::move_symbol,

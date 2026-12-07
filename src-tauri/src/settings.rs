@@ -1,7 +1,7 @@
 //! Persistent settings stored as JSON in the app config folder.
 
 use crate::alerts::AlertRule;
-use crate::provider::AssetKind;
+use crate::provider::{AssetKind, ChartRange};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io;
@@ -33,6 +33,7 @@ pub struct Settings {
     pub pinned: bool,
     pub alerts_paused: bool,
     pub theme: Theme,
+    pub chart_range: ChartRange,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
@@ -52,6 +53,7 @@ impl Default for Settings {
             pinned: false,
             alerts_paused: false,
             theme: Theme::Dark,
+            chart_range: ChartRange::Day,
         }
     }
 }

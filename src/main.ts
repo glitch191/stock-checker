@@ -4,10 +4,11 @@ import { createApi, isTauri, type Api } from "./api";
 import { DiagnosticsPanel } from "./diagnostics";
 import { arrow, formatSigned, formatTime } from "./format";
 import { icon } from "./icons";
+import { HistoryStore, periodView, RANGES } from "./periods";
 import { SearchBox } from "./search";
 import { SettingsPanel } from "./settingsPanel";
-import type { Snapshot, Theme } from "./types";
-import { Watchlist } from "./watchlist";
+import type { ChartRange, Snapshot, Theme } from "./types";
+import { Watchlist, type DisplayRow } from "./watchlist";
 import { applyZoom, clampZoom, DEFAULT_ZOOM, stepZoom, windowWidth } from "./zoom";
 
 class App {
@@ -15,11 +16,14 @@ class App {
   private zoom = DEFAULT_ZOOM;
   private view: "list" | "settings" = "list";
   private fitQueued = false;
+  private range: ChartRange = "Day";
+  private readonly histories: HistoryStore;
 
   private readonly app = document.getElementById("app")!;
   private readonly status: HTMLElement;
   private readonly pinButton: HTMLButtonElement;
   private readonly banners: HTMLElement;
+  private readonly periods: HTMLElement;
   private readonly scroll: HTMLElement;
   private readonly inner: HTMLElement;
   private readonly search: SearchBox;
@@ -42,11 +46,27 @@ class App {
         </div>
       </header>
       <div class="breadth" hidden></div>
+      <div class="periods" role="group" aria-label="Chart period" hidden></div>
       <div class="banners"></div>
       <div class="scroll"><div class="scroll-inner"></div></div>`;
     this.status = this.app.querySelector(".status")!;
     this.pinButton = this.app.querySelector('[data-action="pin"]')!;
     this.banners = this.app.querySelector(".banners")!;
+    this.periods = this.app.querySelector(".periods")!;
+    for (const r of RANGES) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.range = r.id;
+      b.title = r.title;
+      b.textContent = r.label;
+      b.setAttribute("aria-pressed", "false");
+      this.periods.append(b);
+    }
+    this.histories = new HistoryStore(api, () => this.renderRows());
+    this.periods.addEventListener("click", (e) => {
+      const range = (e.target as HTMLElement).closest<HTMLElement>("[data-range]")?.dataset.range;
+      if (range) this.setRange(range as ChartRange);
+    });
     this.scroll = this.app.querySelector(".scroll")!;
     this.inner = this.app.querySelector(".scroll-inner")!;
 
@@ -95,6 +115,7 @@ class App {
     this.zoom = clampZoom(snap.settings.zoom);
     applyZoom(this.zoom);
     applyTheme(snap.settings.theme);
+    this.range = snap.settings.chartRange ?? "Day";
     this.render(snap);
     const params = new URLSearchParams(location.search);
     if (!isTauri()) this.applyPreviewParams(params);
@@ -112,9 +133,8 @@ class App {
     this.snapshot = snap;
     this.setPinned(snap.settings.pinned);
     this.renderStatus(snap);
-    this.renderBreadth(snap);
     this.renderBanners(snap);
-    this.watchlist.render(snap.rows);
+    this.renderRows();
     this.search.refreshTracked();
     if (this.view === "settings") this.settings.update(snap.settings);
   }
@@ -132,10 +152,47 @@ class App {
     this.status.classList.toggle("warn", snap.stale);
   }
 
-  /** Market breadth: how many symbols are up and down, and the average change. */
-  private renderBreadth(snap: Snapshot): void {
+  /** Rows with the change and chart of the selected period. */
+  private displayRows(snap: Snapshot): DisplayRow[] {
+    const range = this.range;
+    if (range === "Day") return snap.rows;
+    return snap.rows.map((row) => {
+      if (!row.quote) return row;
+      const entry = this.histories.get(row.item.symbol, range);
+      const view = entry?.history ? periodView(row.quote, entry.history) : null;
+      return { ...row, period: { range, view, error: view ? null : (entry?.error ?? null) } };
+    });
+  }
+
+  private renderRows(): void {
+    const snap = this.snapshot;
+    if (!snap) return;
+    const rows = this.displayRows(snap);
+    this.periods.hidden = snap.rows.length === 0;
+    this.periods.querySelectorAll<HTMLElement>("[data-range]").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.range === this.range));
+    });
+    this.renderBreadth(rows);
+    this.watchlist.render(rows);
+  }
+
+  private setRange(range: ChartRange): void {
+    if (range === this.range) return;
+    this.range = range;
+    this.histories.focus(range);
+    if (this.snapshot) this.snapshot.settings.chartRange = range;
+    void this.api.updateSettings({ chartRange: range });
+    this.renderRows();
+  }
+
+  /** Market breadth over the selected period: symbols up and down, and the average change. */
+  private renderBreadth(rows: DisplayRow[]): void {
     const el = this.app.querySelector<HTMLElement>(".breadth")!;
-    const changes = snap.rows.flatMap((r) => (r.quote && !r.stale ? [r.quote.changePercent] : []));
+    const changes = rows.flatMap((r) => {
+      if (!r.quote || r.stale) return [];
+      if (!r.period) return [r.quote.changePercent];
+      return r.period.view ? [r.period.view.changePercent] : [];
+    });
     el.hidden = changes.length === 0;
     if (el.hidden) return;
     const up = changes.filter((c) => c > 0).length;

@@ -61,6 +61,32 @@ pub struct Quote {
     pub market_time: i64,
 }
 
+/// Period shown by the charts and used for the displayed change.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash, Default)]
+pub enum ChartRange {
+    /// Today (the last 24 hours for cryptocurrencies), served by the live quote.
+    #[default]
+    Day,
+    FiveDays,
+    Month,
+    Ytd,
+    Year,
+    FiveYears,
+    All,
+}
+
+/// Price history over a period, oldest point first.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct History {
+    pub symbol: String,
+    pub range: ChartRange,
+    /// Price at the start of the period: the change is measured from it.
+    pub reference_price: f64,
+    /// Points as `[unix seconds, price]`.
+    pub points: Vec<(i64, f64)>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum ProviderError {
     Network(String),
@@ -96,6 +122,13 @@ pub trait QuoteProvider: Send + Sync {
         symbol: &str,
         kind: AssetKind,
     ) -> impl Future<Output = Result<Quote, ProviderError>> + Send;
+
+    /// Returns the price history of a symbol over a period.
+    fn fetch_history(
+        &self,
+        symbol: &str,
+        range: ChartRange,
+    ) -> impl Future<Output = Result<History, ProviderError>> + Send;
 }
 
 /// Static dispatch over the available providers.
@@ -120,6 +153,13 @@ impl Provider {
         match self {
             Provider::Yahoo(p) => p.fetch_quote(symbol, kind).await,
             Provider::Demo(p) => p.fetch_quote(symbol, kind).await,
+        }
+    }
+
+    pub async fn fetch_history(&self, symbol: &str, range: ChartRange) -> Result<History, ProviderError> {
+        match self {
+            Provider::Yahoo(p) => p.fetch_history(symbol, range).await,
+            Provider::Demo(p) => p.fetch_history(symbol, range).await,
         }
     }
 }

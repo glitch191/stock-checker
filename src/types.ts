@@ -3,6 +3,7 @@
 export type AssetKind = "Stock" | "Etf" | "Crypto";
 export type MarketState = "Pre" | "Open" | "Post" | "Closed" | "Always";
 export type Theme = "Dark" | "Light";
+export type ChartRange = "Day" | "FiveDays" | "Month" | "Ytd" | "Year" | "FiveYears" | "All";
 export type AlertKind = "PriceAbove" | "PriceBelow" | "ChangeAbove" | "ChangeBelow";
 
 export interface AlertRule {
@@ -60,6 +61,7 @@ export interface Settings {
   pinned: boolean;
   alertsPaused: boolean;
   theme: Theme;
+  chartRange: ChartRange;
 }
 
 export interface Row {
@@ -85,6 +87,7 @@ export interface SettingsPatch {
   alertsPaused?: boolean;
   pinned?: boolean;
   theme?: Theme;
+  chartRange?: ChartRange;
 }
 
 export interface Diagnostics {
@@ -100,3 +103,11 @@ export type AppEvent =
   | "open-settings"
   | "pinned-changed"
   | "autostart-changed";
+
+export interface History {
+  symbol: string;
+  range: ChartRange;
+  /** Price at the start of the period. */
+  referencePrice: number;
+  points: [number, number][];
+}

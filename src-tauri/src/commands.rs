@@ -1,7 +1,7 @@
 //! Commands called by the interface.
 
 use crate::alerts::{AlertKind, AlertRule};
-use crate::provider::SearchResult;
+use crate::provider::{ChartRange, History, SearchResult};
 use crate::settings::{Theme, WatchItem, MAX_SYMBOLS};
 use crate::state::{lock, AppState, Snapshot};
 use crate::{poller, tray, window};
@@ -29,6 +29,11 @@ pub async fn search(query: String, state: AppStateRef<'_>) -> Result<Vec<SearchR
         return Ok(Vec::new());
     }
     state.provider.search(query).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn get_history(symbol: String, range: ChartRange, state: AppStateRef<'_>) -> Result<History, String> {
+    state.provider.fetch_history(&symbol, range).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -118,6 +123,7 @@ pub struct SettingsPatch {
     pub alerts_paused: Option<bool>,
     pub pinned: Option<bool>,
     pub theme: Option<Theme>,
+    pub chart_range: Option<ChartRange>,
 }
 
 #[tauri::command]
@@ -135,6 +141,9 @@ pub fn update_settings(patch: SettingsPatch, app: AppHandle, state: AppStateRef<
         }
         if let Some(v) = patch.alerts_paused {
             settings.alerts_paused = v;
+        }
+        if let Some(v) = patch.chart_range {
+            settings.chart_range = v;
         }
         if let Some(v) = patch.theme {
             settings.theme = v;

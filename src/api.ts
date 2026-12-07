@@ -4,7 +4,9 @@
 import type {
   AlertInput,
   AppEvent,
+  ChartRange,
   Diagnostics,
+  History,
   SearchResult,
   SettingsPatch,
   Snapshot,
@@ -14,6 +16,7 @@ import type {
 export interface Api {
   getSnapshot(): Promise<Snapshot>;
   search(query: string): Promise<SearchResult[]>;
+  getHistory(symbol: string, range: ChartRange): Promise<History>;
   addSymbol(item: WatchItem): Promise<void>;
   removeSymbol(symbol: string): Promise<void>;
   moveSymbol(symbol: string, toIndex: number): Promise<void>;
@@ -42,6 +45,7 @@ async function createTauriApi(): Promise<Api> {
   return {
     getSnapshot: () => invoke("get_snapshot"),
     search: (query) => invoke("search", { query }),
+    getHistory: (symbol, range) => invoke("get_history", { symbol, range }),
     addSymbol: (item) => invoke("add_symbol", { item }),
     removeSymbol: (symbol) => invoke("remove_symbol", { symbol }),
     moveSymbol: (symbol, toIndex) => invoke("move_symbol", { symbol, toIndex }),

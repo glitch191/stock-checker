@@ -13,8 +13,18 @@ import {
   marketLabel,
 } from "./format";
 import { icon } from "./icons";
+import { rangeLabel, type PeriodView } from "./periods";
 import { createSpark, updateSpark, type SparkView } from "./sparkline";
-import type { AlertInput, AlertKind, Row } from "./types";
+import type { AlertInput, AlertKind, ChartRange, Row } from "./types";
+
+/** A period other than 1D: its view once the history is loaded. */
+export interface PeriodState {
+  range: ChartRange;
+  view: PeriodView | null;
+  error: string | null;
+}
+
+export type DisplayRow = Row & { period?: PeriodState };
 
 interface RowView {
   el: HTMLElement;
@@ -44,7 +54,7 @@ export class Watchlist {
   private readonly list: HTMLElement;
   private readonly empty: HTMLElement;
   private views = new Map<string, RowView>();
-  private rows: Row[] = [];
+  private rows: DisplayRow[] = [];
   private expanded: string | null = null;
   private dragSymbol: string | null = null;
 
@@ -84,7 +94,7 @@ export class Watchlist {
     return new Set(this.rows.map((r) => r.item.symbol));
   }
 
-  render(rows: Row[]): void {
+  render(rows: DisplayRow[]): void {
     this.rows = rows;
     this.empty.hidden = rows.length > 0;
     const seen = new Set<string>();
@@ -151,7 +161,7 @@ export class Watchlist {
     };
   }
 
-  private updateRow(view: RowView, row: Row): void {
+  private updateRow(view: RowView, row: DisplayRow): void {
     const { item, quote } = row;
     setText(view, view.sym, item.symbol);
     view.bell.hidden = item.alerts.length === 0;
@@ -181,20 +191,39 @@ export class Watchlist {
     view.delay.hidden = !quote.delayedMinutes || quote.marketState === "Closed";
     view.delay.title = quote.delayedMinutes ? `Quotes delayed by ${quote.delayedMinutes} min` : "";
 
-    const dir = direction(quote.change);
     setText(view, view.price, formatPrice(quote.price, quote.priceHint));
     setText(view, view.currency, quote.currency);
-    setText(view, view.change, `${arrow(dir)} ${formatChange(quote)}`);
-    view.el.dataset.dir = dir;
     view.el.title = row.stale ? `Last update ${formatTime(quote.marketTime)}. The data source is not responding.` : "";
+    const sparkCell = view.spark.svg.parentElement!;
+    const period = row.period;
 
-    view.spark.svg.querySelector("title")?.remove();
-    const range =
-      quote.dayLow !== null && quote.dayHigh !== null
-        ? `${quote.kind === "Crypto" ? "24h" : "Day"} range ${formatPrice(quote.dayLow, quote.priceHint)} to ${formatPrice(quote.dayHigh, quote.priceHint)} ${quote.currency}`
-        : "";
-    view.spark.svg.parentElement!.title = range;
-    updateSpark(view.spark, quote.points, quote.referencePrice);
+    if (!period) {
+      const dir = direction(quote.change);
+      setText(view, view.change, `${arrow(dir)} ${formatChange(quote)}`);
+      view.change.title = "";
+      view.el.dataset.dir = dir;
+      sparkCell.title =
+        quote.dayLow !== null && quote.dayHigh !== null
+          ? `${quote.kind === "Crypto" ? "24h" : "Day"} range ${formatPrice(quote.dayLow, quote.priceHint)} to ${formatPrice(quote.dayHigh, quote.priceHint)} ${quote.currency}`
+          : "";
+      updateSpark(view.spark, quote.points, quote.referencePrice);
+    } else if (period.view) {
+      const p = period.view;
+      const dir = direction(p.change);
+      const label = rangeLabel(period.range);
+      setText(view, view.change, `${arrow(dir)} ${formatChange({ change: p.change, changePercent: p.changePercent, priceHint: quote.priceHint })}`);
+      view.change.title = `Change over ${label}`;
+      view.el.dataset.dir = dir;
+      sparkCell.title = `${label} range ${formatPrice(p.low, quote.priceHint)} to ${formatPrice(p.high, quote.priceHint)} ${quote.currency}`;
+      updateSpark(view.spark, p.points, p.reference, true);
+    } else {
+      // History not loaded yet, or unavailable for this symbol.
+      setText(view, view.change, period.error ? "n/a" : "...");
+      view.change.title = period.error ?? "Loading the history";
+      view.el.dataset.dir = "flat";
+      sparkCell.title = period.error ?? "";
+      updateSpark(view.spark, [], null);
+    }
 
     // Brief tint when the price moves (150 ms, no repeat).
     if (view.lastPrice !== null && quote.price !== view.lastPrice) {
@@ -353,7 +382,7 @@ export class Watchlist {
     });
   }
 
-  private updateDetailInfo(d: HTMLElement, row: Row): void {
+  private updateDetailInfo(d: HTMLElement, row: DisplayRow): void {
     const facts = d.querySelector<HTMLElement>(".facts")!;
     const q = row.quote;
     const entries: [string, string][] = [];
@@ -363,6 +392,12 @@ export class Watchlist {
         entries.push([crypto ? "24h range" : "Day range", `${formatPrice(q.dayLow, q.priceHint)} to ${formatPrice(q.dayHigh, q.priceHint)}`]);
       }
       entries.push([crypto ? "Price 24h ago" : "Previous close", formatPrice(q.referencePrice, q.priceHint)]);
+      const p = row.period?.view;
+      if (row.period && p) {
+        const label = rangeLabel(row.period.range);
+        entries.push([`${label} range`, `${formatPrice(p.low, q.priceHint)} to ${formatPrice(p.high, q.priceHint)}`]);
+        entries.push([`${label} start`, formatPrice(p.reference, q.priceHint)]);
+      }
       entries.push(["Market", `${q.exchange}, ${marketLabel(q.marketState)}${q.delayedMinutes ? `, delayed ${q.delayedMinutes} min` : ""}`]);
       entries.push(["Last trade", formatTime(q.marketTime)]);
     } else {

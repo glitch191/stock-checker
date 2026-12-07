@@ -2,7 +2,9 @@
 //! without notice: parsing is kept in pure functions covered by fixture tests.
 
 use super::market::{self, Period, TradingPeriods};
-use super::{now_unix, range_of, AssetKind, ProviderError, Quote, QuoteProvider, SearchResult};
+use super::{
+    now_unix, range_of, AssetKind, ChartRange, History, ProviderError, Quote, QuoteProvider, SearchResult,
+};
 use serde::Deserialize;
 use std::time::Duration;
 
@@ -90,6 +92,31 @@ impl QuoteProvider for YahooProvider {
         }
         parse_chart(&body, symbol, now_unix())
     }
+
+    async fn fetch_history(&self, symbol: &str, range: ChartRange) -> Result<History, ProviderError> {
+        let (range_param, interval) = history_params(range);
+        let url = format!("{CHART_URL}{}", encode_path(symbol));
+        let (status, body) = self
+            .get_text(&url, &[("range", range_param), ("interval", interval)])
+            .await?;
+        if status >= 400 && status != 404 {
+            return Err(ProviderError::Network(format!("HTTP {status}")));
+        }
+        parse_history(&body, symbol, range)
+    }
+}
+
+/// Yahoo `range` and `interval` for a period: about 100 to 250 points each.
+fn history_params(range: ChartRange) -> (&'static str, &'static str) {
+    match range {
+        ChartRange::Day => ("1d", "2m"),
+        ChartRange::FiveDays => ("5d", "15m"),
+        ChartRange::Month => ("1mo", "60m"),
+        ChartRange::Ytd => ("ytd", "1d"),
+        ChartRange::Year => ("1y", "1d"),
+        ChartRange::FiveYears => ("5y", "1wk"),
+        ChartRange::All => ("max", "1mo"),
+    }
 }
 
 /// Percent-encodes a ticker for use in a URL path (tickers like `BTC-USD` or `^GSPC`).
@@ -171,11 +198,12 @@ struct IndicatorQuote {
     close: Option<Vec<Option<f64>>>,
 }
 
-pub fn parse_chart(body: &str, requested: &str, now: i64) -> Result<Quote, ProviderError> {
+/// First chart result, or the error the response describes.
+fn first_result(body: &str, requested: &str) -> Result<ChartResult, ProviderError> {
     let envelope: ChartEnvelope =
         serde_json::from_str(body).map_err(|e| ProviderError::Parse(e.to_string()))?;
-    let result = match envelope.chart.result.and_then(|mut r| if r.is_empty() { None } else { Some(r.remove(0)) }) {
-        Some(r) => r,
+    match envelope.chart.result.and_then(|mut r| if r.is_empty() { None } else { Some(r.remove(0)) }) {
+        Some(r) => Ok(r),
         None => {
             let not_found = envelope
                 .chart
@@ -185,14 +213,52 @@ pub fn parse_chart(body: &str, requested: &str, now: i64) -> Result<Quote, Provi
                         || e.description.unwrap_or_default().contains("No data")
                 })
                 .unwrap_or(true);
-            return Err(if not_found {
+            Err(if not_found {
                 ProviderError::NotFound(requested.to_string())
             } else {
                 ProviderError::Parse("empty chart".into())
-            });
+            })
         }
-    };
+    }
+}
 
+/// Pairs timestamps with closes, skipping gaps.
+fn points_of(timestamp: Option<Vec<i64>>, indicators: Option<Indicators>) -> Vec<(i64, f64)> {
+    let closes = indicators
+        .and_then(|i| i.quote.into_iter().next())
+        .and_then(|q| q.close)
+        .unwrap_or_default();
+    timestamp
+        .unwrap_or_default()
+        .into_iter()
+        .zip(closes)
+        .filter_map(|(t, c)| c.filter(|v| v.is_finite()).map(|v| (t, v)))
+        .collect()
+}
+
+pub fn parse_history(body: &str, requested: &str, range: ChartRange) -> Result<History, ProviderError> {
+    let result = first_result(body, requested)?;
+    let points = points_of(result.timestamp, result.indicators);
+    let first = points
+        .first()
+        .map(|p| p.1)
+        .ok_or_else(|| ProviderError::NotFound(requested.to_string()))?;
+    // The close before the period is the natural base (last year's close for
+    // YTD). Over the full history it is not meaningful: use the first point.
+    let reference_price = match range {
+        ChartRange::All => first,
+        _ => result.meta.chart_previous_close.filter(|v| v.is_finite() && *v > 0.0).unwrap_or(first),
+    };
+    Ok(History {
+        symbol: result.meta.symbol.unwrap_or_else(|| requested.to_string()),
+        range,
+        reference_price,
+        points,
+    })
+}
+
+pub fn parse_chart(body: &str, requested: &str, now: i64) -> Result<Quote, ProviderError> {
+    let result = first_result(body, requested)?;
     let meta = result.meta;
     let exchange_code = meta.exchange_name.clone().unwrap_or_default();
     let kind = match meta.instrument_type.as_deref() {
@@ -201,19 +267,7 @@ pub fn parse_chart(body: &str, requested: &str, now: i64) -> Result<Quote, Provi
         _ => AssetKind::Stock,
     };
 
-    // Pair timestamps with closes, skipping gaps.
-    let closes = result
-        .indicators
-        .and_then(|i| i.quote.into_iter().next())
-        .and_then(|q| q.close)
-        .unwrap_or_default();
-    let mut points: Vec<(i64, f64)> = result
-        .timestamp
-        .unwrap_or_default()
-        .into_iter()
-        .zip(closes)
-        .filter_map(|(t, c)| c.filter(|v| v.is_finite()).map(|v| (t, v)))
-        .collect();
+    let mut points = points_of(result.timestamp, result.indicators);
 
     let price = meta
         .regular_market_price
@@ -420,6 +474,21 @@ mod tests {
         let btc = results.iter().find(|r| r.symbol == "BTC-USD").unwrap();
         assert_eq!(btc.kind, AssetKind::Crypto);
         assert!(!results.iter().any(|r| r.symbol.ends_with("=F")));
+    }
+
+    #[test]
+    fn history_starts_from_close_before_period() {
+        let h = parse_history(AAPL, "AAPL", ChartRange::FiveDays).unwrap();
+        let raw: serde_json::Value = serde_json::from_str(AAPL).unwrap();
+        let previous = raw["chart"]["result"][0]["meta"]["chartPreviousClose"].as_f64().unwrap();
+        assert_eq!(h.reference_price, previous);
+        assert!(!h.points.is_empty());
+        let all = parse_history(AAPL, "AAPL", ChartRange::All).unwrap();
+        assert_eq!(all.reference_price, all.points[0].1);
+        assert_eq!(
+            parse_history(NOT_FOUND, "NOPE", ChartRange::Year),
+            Err(ProviderError::NotFound("NOPE".into()))
+        );
     }
 
     #[test]

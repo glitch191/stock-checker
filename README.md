@@ -11,7 +11,7 @@ A small Windows app that lives in the notification area (system tray) and shows 
 - Built-in search by company name or ticker (for example "shopify", "SHOP.TO", "bitcoin"), with suggestions and full keyboard support
 - US (NYSE, NASDAQ), Canadian (TSX, TSXV) stocks and ETFs, and cryptocurrencies
 - Price, daily change, market state (Open, Pre-market, After hours, Closed, 24h) and delay indicator
-- Intraday chart per symbol (last 24 hours for cryptocurrencies) with the previous close as a dashed line
+- Chart per symbol with the starting price as a dashed line, over 1D (last 24 hours for cryptocurrencies), 5D, 1M, YTD, 1Y, 5Y or the full history; the change and the market breadth follow the chosen period, while alerts and the tray summary stay on the daily change
 - Price alerts shown as Windows notifications, firing once per crossing
 - Tray tooltip summary and an icon that turns green, red or grey with the average daily change
 - Popup mode (closes when you click elsewhere or press Escape) or pinned mode (always visible)

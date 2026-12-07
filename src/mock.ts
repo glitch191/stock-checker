@@ -1,9 +1,9 @@
 // Browser-only stand-in for the backend, with fictional companies and prices.
 // URL options for layout checks: ?count=0|5|30, ?search=text, ?zoom=1.5,
-// ?expand=SYMBOL, ?settings=1, ?stale=1, ?warning=1.
+// ?expand=SYMBOL, ?settings=1, ?stale=1, ?warning=1, ?theme=light, ?range=Year.
 
 import type { Api } from "./api";
-import type { AppEvent, AssetKind, Quote, Row, SearchResult, Snapshot, WatchItem } from "./types";
+import type { AppEvent, AssetKind, ChartRange, History, Quote, Row, SearchResult, Snapshot, WatchItem } from "./types";
 
 interface Instrument {
   symbol: string;
@@ -71,6 +71,31 @@ function makeQuote(inst: Instrument, index: number): Quote {
   };
 }
 
+/** Fictional history ending at the live price, built backwards. */
+function makeHistory(quote: Quote, range: ChartRange): History {
+  if (range === "Day") return { symbol: quote.symbol, range, referencePrice: quote.referencePrice, points: quote.points };
+  const day = 86400;
+  const spec: Record<Exclude<ChartRange, "Day">, [number, number, number]> = {
+    FiveDays: [900, 130, 0.004],
+    Month: [3600, 150, 0.006],
+    Ytd: [day, 230, 0.012],
+    Year: [day, 250, 0.012],
+    FiveYears: [7 * day, 260, 0.03],
+    All: [30 * day, 240, 0.05],
+  };
+  const [step, count, sigma] = spec[range];
+  const rnd = seeded(quote.symbol.length * 131 + range.length * 977 + Math.round(quote.price));
+  const now = quote.marketTime;
+  const points: [number, number][] = [];
+  let p = quote.price;
+  for (let i = 0; i < count; i++) {
+    points.push([now - i * step, p]);
+    p /= 1 + sigma * 0.1 + (rnd() - 0.5) * sigma * 2;
+  }
+  points.reverse();
+  return { symbol: quote.symbol, range, referencePrice: points[0][1], points };
+}
+
 function watchItem(inst: Instrument, symbol = inst.symbol): WatchItem {
   return { symbol, name: inst.name, exchange: inst.exchange, kind: inst.kind, alerts: [] };
 }
@@ -97,6 +122,7 @@ export function createMockApi(): Api {
     pinned: false,
     alertsPaused: false,
     theme: (params.get("theme") === "light" ? "Light" : "Dark") as "Dark" | "Light",
+    chartRange: (params.get("range") ?? "Day") as ChartRange,
   };
   const stale = params.get("stale") === "1";
   let warning: string | null = params.get("warning") === "1" ? "The settings file was damaged and has been reset." : null;
@@ -133,6 +159,12 @@ export function createMockApi(): Api {
       return INSTRUMENTS.filter((i) => i.symbol.toLowerCase().includes(q) || i.name.toLowerCase().includes(q)).map(
         (i): SearchResult => ({ symbol: i.symbol, name: i.name, exchange: i.exchange, kind: i.kind }),
       );
+    },
+    getHistory: async (symbol, range) => {
+      await new Promise((r) => setTimeout(r, 150));
+      const quote = quotes.get(symbol);
+      if (!quote) throw `No data found for ${symbol}.`;
+      return makeHistory(quote, range);
     },
     addSymbol: async (item) => {
       if (settings.watchlist.some((i) => i.symbol === item.symbol)) throw `${item.symbol} is already in your watchlist.`;

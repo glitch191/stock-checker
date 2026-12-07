@@ -10,6 +10,8 @@ export interface SparkGeometry {
 /**
  * Builds the path of `points` ([time, price]) in a `width` x `height` box.
  * The vertical range includes the reference price so the dashed baseline is visible.
+ * With `evenly`, points are spaced by index instead of time, so nights and
+ * weekends do not draw long flat segments on multi-day charts.
  */
 export function sparkGeometry(
   points: [number, number][],
@@ -17,6 +19,7 @@ export function sparkGeometry(
   width: number,
   height: number,
   padding = 1.5,
+  evenly = false,
 ): SparkGeometry {
   if (points.length < 2) return { line: "", area: "", referenceY: null };
   const t0 = points[0][0];
@@ -38,7 +41,7 @@ export function sparkGeometry(
   const parts: string[] = [];
   for (let i = 0; i < points.length; i++) {
     const [t, v] = points[i];
-    const x = ((t - t0) / tSpan) * width;
+    const x = evenly ? (i / (points.length - 1)) * width : ((t - t0) / tSpan) * width;
     parts.push(`${i === 0 ? "M" : "L"}${x.toFixed(2)} ${y(v).toFixed(2)}`);
   }
   const line = parts.join("");
@@ -79,12 +82,18 @@ export function createSpark(): SparkView {
   return { svg, path, area, base, lastKey: "" };
 }
 
-export function updateSpark(view: SparkView, points: [number, number][], reference: number | null): void {
+export function updateSpark(
+  view: SparkView,
+  points: [number, number][],
+  reference: number | null,
+  evenly = false,
+): void {
+  const first = points[0];
   const last = points[points.length - 1];
-  const key = `${points.length}:${last ? last[0] : 0}:${last ? last[1] : 0}:${reference}`;
+  const key = `${points.length}:${first ? first[0] : 0}:${last ? last[0] : 0}:${last ? last[1] : 0}:${reference}:${evenly}`;
   if (key === view.lastKey) return;
   view.lastKey = key;
-  const g = sparkGeometry(points, reference, SPARK_W, SPARK_H);
+  const g = sparkGeometry(points, reference, SPARK_W, SPARK_H, 1.5, evenly);
   view.path.setAttribute("d", g.line);
   view.area.setAttribute("d", g.area);
   if (g.referenceY === null) {
