@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import { chartGeometry, formatAxisDate, formatPointDate, nearestIndex } from "./chartView";
+
+describe("chartGeometry", () => {
+  it("spans the width and keeps the reference in range", () => {
+    const g = chartGeometry(
+      [
+        [0, 10],
+        [50, 20],
+        [400, 15],
+      ],
+      5,
+      false,
+    )!;
+    expect(g.xs[0]).toBe(0);
+    expect(g.xs[2]).toBe(100);
+    expect(g.xs[1]).toBeCloseTo(12.5);
+    expect(g.lo).toBe(5);
+    expect(g.hi).toBe(20);
+    // Highest value at the top padding, the reference at the bottom one.
+    expect(g.ys[1]).toBeCloseTo(6);
+    expect(g.referenceY).toBeCloseTo(94);
+  });
+
+  it("spaces points evenly when asked", () => {
+    const g = chartGeometry(
+      [
+        [0, 1],
+        [10, 2],
+        [1000, 3],
+      ],
+      1,
+      true,
+    )!;
+    expect(g.xs).toEqual([0, 50, 100]);
+  });
+
+  it("needs two points", () => {
+    expect(chartGeometry([[0, 1]], 1, false)).toBeNull();
+  });
+});
+
+describe("nearestIndex", () => {
+  const xs = [0, 10, 20, 30];
+  it("finds the closest point", () => {
+    expect(nearestIndex(xs, -5)).toBe(0);
+    expect(nearestIndex(xs, 14)).toBe(1);
+    expect(nearestIndex(xs, 16)).toBe(2);
+    expect(nearestIndex(xs, 99)).toBe(3);
+  });
+});
+
+describe("dates", () => {
+  const t = Date.UTC(2026, 2, 12, 16, 0) / 1000;
+  it("shows the day for daily periods and the year on long ones", () => {
+    expect(formatPointDate(t, "Year")).toMatch(/2026/);
+    expect(formatPointDate(t, "Year")).not.toMatch(/:/);
+    expect(formatPointDate(t, "FiveDays")).toMatch(/:/);
+    expect(formatAxisDate(t, "All")).toMatch(/2026/);
+  });
+});

@@ -93,12 +93,18 @@ impl QuoteProvider for YahooProvider {
         parse_chart(&body, symbol, now_unix())
     }
 
-    async fn fetch_history(&self, symbol: &str, range: ChartRange) -> Result<History, ProviderError> {
-        let (range_param, interval) = history_params(range);
+    async fn fetch_history(&self, symbol: &str, range: ChartRange, detail: bool) -> Result<History, ProviderError> {
         let url = format!("{CHART_URL}{}", encode_path(symbol));
-        let (status, body) = self
-            .get_text(&url, &[("range", range_param), ("interval", interval)])
-            .await?;
+        let now = now_unix().to_string();
+        // `range=max` falls back to monthly points whatever the interval:
+        // explicit dates give the full daily history.
+        let query: Vec<(&str, &str)> = if range == ChartRange::All && detail {
+            vec![("period1", "0"), ("period2", &now), ("interval", "1d")]
+        } else {
+            let (range_param, interval) = history_params(range, detail);
+            vec![("range", range_param), ("interval", interval)]
+        };
+        let (status, body) = self.get_text(&url, &query).await?;
         if status >= 400 && status != 404 {
             return Err(ProviderError::Network(format!("HTTP {status}")));
         }
@@ -106,9 +112,11 @@ impl QuoteProvider for YahooProvider {
     }
 }
 
-/// Yahoo `range` and `interval` for a period: about 100 to 250 points each.
-fn history_params(range: ChartRange) -> (&'static str, &'static str) {
+/// Yahoo `range` and `interval` for a period: about 100 to 250 points each
+/// for the small charts, one point per day over 5 years with `detail`.
+fn history_params(range: ChartRange, detail: bool) -> (&'static str, &'static str) {
     match range {
+        ChartRange::FiveYears if detail => ("5y", "1d"),
         ChartRange::Day => ("1d", "2m"),
         ChartRange::FiveDays => ("5d", "15m"),
         ChartRange::Month => ("1mo", "60m"),

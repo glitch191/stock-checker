@@ -40,7 +40,7 @@ export interface HistoryEntry {
 
 export class HistoryStore {
   private cache = new Map<string, HistoryEntry>();
-  private queue: { symbol: string; range: ChartRange }[] = [];
+  private queue: { symbol: string; range: ChartRange; detail: boolean }[] = [];
   private pending = new Set<string>();
   private running = 0;
 
@@ -50,14 +50,16 @@ export class HistoryStore {
   ) {}
 
   /** Cached history, if any; schedules a fetch when it is missing or old. */
-  get(symbol: string, range: ChartRange): HistoryEntry | undefined {
-    const key = `${range}|${symbol}`;
+  get(symbol: string, range: ChartRange, detail = false): HistoryEntry | undefined {
+    const key = keyOf(symbol, range, detail);
     const entry = this.cache.get(key);
     const age = entry ? Date.now() - entry.at : Infinity;
     const limit = entry?.error && !entry.history ? RETRY_MS : FRESH_MS[range];
     if (age > limit && !this.pending.has(key)) {
       this.pending.add(key);
-      this.queue.push({ symbol, range });
+      // The large chart is what the user is looking at: fetch it first.
+      if (detail) this.queue.unshift({ symbol, range, detail });
+      else this.queue.push({ symbol, range, detail });
       this.pump();
     }
     return entry;
@@ -67,18 +69,18 @@ export class HistoryStore {
   focus(range: ChartRange): void {
     this.queue = this.queue.filter((q) => {
       if (q.range === range) return true;
-      this.pending.delete(`${q.range}|${q.symbol}`);
+      this.pending.delete(keyOf(q.symbol, q.range, q.detail));
       return false;
     });
   }
 
   private pump(): void {
     while (this.running < CONCURRENCY && this.queue.length > 0) {
-      const { symbol, range } = this.queue.shift()!;
-      const key = `${range}|${symbol}`;
+      const { symbol, range, detail } = this.queue.shift()!;
+      const key = keyOf(symbol, range, detail);
       this.running++;
       this.api
-        .getHistory(symbol, range)
+        .getHistory(symbol, range, detail)
         .then(
           (history) => ({ history, error: null }),
           (err) => ({ history: this.cache.get(key)?.history ?? null, error: String(err) }),
@@ -92,6 +94,10 @@ export class HistoryStore {
         });
     }
   }
+}
+
+function keyOf(symbol: string, range: ChartRange, detail: boolean): string {
+  return `${range}|${detail ? "d" : ""}|${symbol}`;
 }
 
 export interface PeriodView {

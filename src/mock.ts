@@ -1,6 +1,7 @@
 // Browser-only stand-in for the backend, with fictional companies and prices.
 // URL options for layout checks: ?count=0|5|30, ?search=text, ?zoom=1.5,
-// ?expand=SYMBOL, ?settings=1, ?stale=1, ?warning=1, ?theme=light, ?range=Year.
+// ?expand=SYMBOL, ?settings=1, ?stale=1, ?warning=1, ?theme=light, ?range=Year,
+// ?chart=SYMBOL.
 
 import type { Api } from "./api";
 import type { AppEvent, AssetKind, ChartRange, History, Quote, Row, SearchResult, Snapshot, WatchItem } from "./types";
@@ -72,7 +73,7 @@ function makeQuote(inst: Instrument, index: number): Quote {
 }
 
 /** Fictional history ending at the live price, built backwards. */
-function makeHistory(quote: Quote, range: ChartRange): History {
+function makeHistory(quote: Quote, range: ChartRange, detail = false): History {
   if (range === "Day") return { symbol: quote.symbol, range, referencePrice: quote.referencePrice, points: quote.points };
   const day = 86400;
   const spec: Record<Exclude<ChartRange, "Day">, [number, number, number]> = {
@@ -83,7 +84,9 @@ function makeHistory(quote: Quote, range: ChartRange): History {
     FiveYears: [7 * day, 260, 0.03],
     All: [30 * day, 240, 0.05],
   };
-  const [step, count, sigma] = spec[range];
+  let [step, count, sigma] = spec[range];
+  if (detail && range === "FiveYears") [step, count, sigma] = [day, 1260, 0.012];
+  if (detail && range === "All") [step, count, sigma] = [day, 5000, 0.012];
   const rnd = seeded(quote.symbol.length * 131 + range.length * 977 + Math.round(quote.price));
   const now = quote.marketTime;
   const points: [number, number][] = [];
@@ -160,11 +163,11 @@ export function createMockApi(): Api {
         (i): SearchResult => ({ symbol: i.symbol, name: i.name, exchange: i.exchange, kind: i.kind }),
       );
     },
-    getHistory: async (symbol, range) => {
+    getHistory: async (symbol, range, detail) => {
       await new Promise((r) => setTimeout(r, 150));
       const quote = quotes.get(symbol);
       if (!quote) throw `No data found for ${symbol}.`;
-      return makeHistory(quote, range);
+      return makeHistory(quote, range, detail);
     },
     addSymbol: async (item) => {
       if (settings.watchlist.some((i) => i.symbol === item.symbol)) throw `${item.symbol} is already in your watchlist.`;

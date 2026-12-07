@@ -123,11 +123,13 @@ pub trait QuoteProvider: Send + Sync {
         kind: AssetKind,
     ) -> impl Future<Output = Result<Quote, ProviderError>> + Send;
 
-    /// Returns the price history of a symbol over a period.
+    /// Returns the price history of a symbol over a period. With `detail`,
+    /// long periods come with one point per trading day (for the large chart).
     fn fetch_history(
         &self,
         symbol: &str,
         range: ChartRange,
+        detail: bool,
     ) -> impl Future<Output = Result<History, ProviderError>> + Send;
 }
 
@@ -156,10 +158,10 @@ impl Provider {
         }
     }
 
-    pub async fn fetch_history(&self, symbol: &str, range: ChartRange) -> Result<History, ProviderError> {
+    pub async fn fetch_history(&self, symbol: &str, range: ChartRange, detail: bool) -> Result<History, ProviderError> {
         match self {
-            Provider::Yahoo(p) => p.fetch_history(symbol, range).await,
-            Provider::Demo(p) => p.fetch_history(symbol, range).await,
+            Provider::Yahoo(p) => p.fetch_history(symbol, range, detail).await,
+            Provider::Demo(p) => p.fetch_history(symbol, range, detail).await,
         }
     }
 }

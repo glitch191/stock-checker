@@ -1,6 +1,7 @@
 import "@fontsource-variable/jetbrains-mono";
 import "./styles.css";
 import { createApi, isTauri, type Api } from "./api";
+import { ChartView, type ChartData } from "./chartView";
 import { DiagnosticsPanel } from "./diagnostics";
 import { arrow, formatSigned, formatTime } from "./format";
 import { icon } from "./icons";
@@ -14,7 +15,7 @@ import { applyZoom, clampZoom, DEFAULT_ZOOM, stepZoom, windowWidth } from "./zoo
 class App {
   private snapshot: Snapshot | null = null;
   private zoom = DEFAULT_ZOOM;
-  private view: "list" | "settings" = "list";
+  private view: "list" | "settings" | "chart" = "list";
   private fitQueued = false;
   private range: ChartRange = "Day";
   private readonly histories: HistoryStore;
@@ -29,6 +30,7 @@ class App {
   private readonly search: SearchBox;
   private readonly watchlist: Watchlist;
   private readonly settings: SettingsPanel;
+  private readonly chart: ChartView;
   private readonly diagnostics: DiagnosticsPanel;
 
   constructor(private readonly api: Api) {
@@ -70,7 +72,13 @@ class App {
     this.scroll = this.app.querySelector(".scroll")!;
     this.inner = this.app.querySelector(".scroll-inner")!;
 
-    this.watchlist = new Watchlist(api, layout, (msg) => this.showError(msg));
+    this.watchlist = new Watchlist(
+      api,
+      layout,
+      (msg) => this.showError(msg),
+      (symbol) => this.openChart(symbol),
+    );
+    this.chart = new ChartView(() => this.showView("list"));
     this.search = new SearchBox(api, () => this.watchlist.tracked(), layout);
     this.settings = new SettingsPanel(
       api,
@@ -174,6 +182,42 @@ class App {
     });
     this.renderBreadth(rows);
     this.watchlist.render(rows);
+    if (this.view === "chart") this.renderChart();
+  }
+
+  private openChart(symbol: string): void {
+    const row = this.snapshot?.rows.find((r) => r.item.symbol === symbol);
+    if (!row?.quote) return;
+    this.chart.open(symbol);
+    this.showView("chart");
+  }
+
+  /** Feeds the large chart: today's points for 1D, a daily history otherwise. */
+  private renderChart(): void {
+    const row = this.snapshot?.rows.find((r) => r.item.symbol === this.chart.symbol);
+    if (!row?.quote) {
+      this.showView("list");
+      return;
+    }
+    const quote = row.quote;
+    const range = this.range;
+    let data: ChartData;
+    if (range === "Day") {
+      data = { quote, range, points: quote.points, reference: quote.referencePrice, evenly: false, error: null };
+    } else {
+      const entry = this.histories.get(quote.symbol, range, true);
+      const view = entry?.history ? periodView(quote, entry.history) : null;
+      data = {
+        quote,
+        range,
+        points: view?.points ?? [],
+        reference: view?.reference ?? quote.price,
+        evenly: true,
+        error: view ? null : (entry?.error ?? null),
+      };
+    }
+    this.chart.update(data);
+    this.scheduleFit();
   }
 
   private setRange(range: ChartRange): void {
@@ -243,9 +287,14 @@ class App {
     this.scheduleFit();
   }
 
-  private showView(view: "list" | "settings"): void {
+  private showView(view: "list" | "settings" | "chart"): void {
     this.view = view;
-    if (view === "settings") {
+    if (view === "chart") {
+      this.search.root.hidden = true;
+      this.inner.replaceChildren(this.chart.root);
+      this.renderChart();
+      this.chart.focus();
+    } else if (view === "settings") {
       this.search.root.hidden = true;
       this.inner.replaceChildren(this.settings.root);
       if (this.snapshot) void this.settings.open(this.snapshot.settings);
@@ -314,7 +363,7 @@ class App {
     }
     if (e.key === "Escape") {
       e.preventDefault();
-      if (this.view === "settings") this.showView("list");
+      if (this.view !== "list") this.showView("list");
       else if (this.search.isActive) this.search.reset();
       else if (this.watchlist.hasExpanded) this.watchlist.collapse();
       else if (!this.snapshot?.settings.pinned) void this.api.hideWindow();
@@ -363,6 +412,8 @@ class App {
     const expand = params.get("expand");
     if (expand) this.watchlist.expand(expand);
     if (params.get("settings") === "1") this.showView("settings");
+    const chart = params.get("chart");
+    if (chart) this.openChart(chart);
     if (params.get("diag") === "1") this.diagnostics.toggle();
   }
 }

@@ -62,6 +62,7 @@ export class Watchlist {
     private readonly api: Api,
     private readonly onLayout: () => void,
     private readonly onError: (message: string) => void,
+    private readonly onChart: (symbol: string) => void,
   ) {
     this.root = document.createElement("div");
     this.root.className = "watchlist";
@@ -224,6 +225,7 @@ export class Watchlist {
       sparkCell.title = period.error ?? "";
       updateSpark(view.spark, [], null);
     }
+    sparkCell.title = sparkCell.title ? `${sparkCell.title}. Click to enlarge.` : "Click to enlarge.";
 
     // Brief tint when the price moves (150 ms, no repeat).
     if (view.lastPrice !== null && quote.price !== view.lastPrice) {
@@ -279,6 +281,7 @@ export class Watchlist {
         </div>
       </div>
       <div class="detail-actions">
+        <button type="button" class="button open-chart">Open chart</button>
         <button type="button" class="button danger remove">Remove ${row.item.symbol}</button>
       </div>`;
     const rules = d.querySelector<HTMLElement>(".alert-rules")!;
@@ -301,6 +304,7 @@ export class Watchlist {
       this.onLayout();
     });
     save.addEventListener("click", () => void this.saveAlerts(row.item.symbol, rules, save, message));
+    d.querySelector(".open-chart")!.addEventListener("click", () => this.onChart(row.item.symbol));
     d.querySelector(".remove")!.addEventListener("click", () => void this.remove(row.item.symbol));
     this.updateDetailInfo(d, row);
     return d;
@@ -428,6 +432,11 @@ export class Watchlist {
 
   private onClick(e: MouseEvent): void {
     const symbol = this.rowOf(e.target);
+    // The small chart opens the large one instead of the detail panel.
+    if (symbol && (e.target as HTMLElement).closest(".spark-cell")) {
+      this.onChart(symbol);
+      return;
+    }
     if (symbol) this.toggle(symbol);
   }
 

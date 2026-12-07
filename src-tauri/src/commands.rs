@@ -32,8 +32,17 @@ pub async fn search(query: String, state: AppStateRef<'_>) -> Result<Vec<SearchR
 }
 
 #[tauri::command]
-pub async fn get_history(symbol: String, range: ChartRange, state: AppStateRef<'_>) -> Result<History, String> {
-    state.provider.fetch_history(&symbol, range).await.map_err(|e| e.to_string())
+pub async fn get_history(
+    symbol: String,
+    range: ChartRange,
+    detail: Option<bool>,
+    state: AppStateRef<'_>,
+) -> Result<History, String> {
+    state
+        .provider
+        .fetch_history(&symbol, range, detail.unwrap_or(false))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
