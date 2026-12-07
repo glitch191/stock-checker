@@ -79,7 +79,7 @@ describe("zoom", () => {
   });
 
   it("computes window width", () => {
-    expect(windowWidth(1)).toBe(360);
-    expect(windowWidth(1.25)).toBe(450);
+    expect(windowWidth(1)).toBe(400);
+    expect(windowWidth(1.25)).toBe(500);
   });
 });

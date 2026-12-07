@@ -1,3 +1,4 @@
+import "@fontsource-variable/jetbrains-mono";
 import "./styles.css";
 import { createApi, isTauri, type Api } from "./api";
 import { DiagnosticsPanel } from "./diagnostics";

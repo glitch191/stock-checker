@@ -3,7 +3,7 @@
 
 export const DEFAULT_ZOOM = 1.25;
 export const ZOOM_STEPS = [1, 1.1, 1.25, 1.5, 1.75, 2];
-export const BASE_WIDTH_REM = 22.5;
+export const BASE_WIDTH_REM = 25;
 
 export function clampZoom(z: number): number {
   if (!Number.isFinite(z)) return DEFAULT_ZOOM;
@@ -20,7 +20,7 @@ export function applyZoom(z: number): void {
   document.documentElement.style.fontSize = `${clampZoom(z) * 100}%`;
 }
 
-/** Window width in CSS pixels for a zoom level (360 px at 100 %). */
+/** Window width in CSS pixels for a zoom level (400 px at 100 %). */
 export function windowWidth(z: number): number {
   return Math.round(BASE_WIDTH_REM * 16 * clampZoom(z));
 }

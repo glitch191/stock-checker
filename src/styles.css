@@ -21,7 +21,8 @@
   --info-bg: #13202e;
   --focus: #f0b429;
   --radius: 4px;
-  --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  /* JetBrains Mono (OFL), bundled through Fontsource. */
+  --num: "JetBrains Mono Variable", Consolas, ui-monospace, monospace;
   color-scheme: dark;
 }
 
@@ -39,7 +40,7 @@ body {
 }
 
 body {
-  font-family: "Segoe UI", system-ui, sans-serif;
+  font-family: "JetBrains Mono Variable", Consolas, ui-monospace, monospace;
   font-size: 0.9375rem;
   line-height: 1.35;
   color: var(--text);
@@ -721,7 +722,7 @@ body.browser-preview #app {
 }
 
 .status {
-  font-family: var(--mono);
+  font-family: var(--num);
   font-size: 0.75rem;
 }
 
@@ -731,7 +732,7 @@ body.browser-preview #app {
   padding: 0.3125rem 0.75rem;
   border-bottom: 1px solid var(--border);
   background: var(--bg);
-  font-family: var(--mono);
+  font-family: var(--num);
   font-size: 0.75rem;
   color: var(--muted);
 }
@@ -757,13 +758,13 @@ body.browser-preview #app {
 }
 
 .sym {
-  font-family: var(--mono);
+  font-family: var(--num);
   font-weight: 700;
   letter-spacing: 0.02em;
 }
 
 .price .value {
-  font-family: var(--mono);
+  font-family: var(--num);
   font-weight: 700;
   font-size: 1rem;
 }
@@ -773,7 +774,7 @@ body.browser-preview #app {
   margin-top: 0.125rem;
   padding: 0.0625rem 0.375rem;
   border-radius: 3px;
-  font-family: var(--mono);
+  font-family: var(--num);
   font-size: 0.75rem;
   font-weight: 600;
 }
@@ -790,8 +791,22 @@ body.browser-preview #app {
   border-color: rgba(240, 180, 41, 0.35);
 }
 
-.facts dd, .alert-rule input { font-family: var(--mono); }
+.facts dd, .alert-rule input { font-family: var(--num); }
 
 .button.primary { color: #0b0f14; font-weight: 600; }
 
 .icon-button[aria-pressed="true"] { color: var(--accent); }
+
+/* JetBrains Mono is wide: tighten it slightly so names and badges fit. */
+body {
+  font-size: 0.875rem;
+  letter-spacing: -0.02em;
+}
+
+.name {
+  font-size: 0.75rem;
+}
+
+.row-main {
+  grid-template-columns: minmax(0, 1fr) 4rem auto;
+}

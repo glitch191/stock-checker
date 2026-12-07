@@ -15,7 +15,7 @@
       {
         "label": "main",
         "title": "Stock Checker",
-        "width": 450,
+        "width": 500,
         "height": 240,
         "visible": false,
         "decorations": false,
