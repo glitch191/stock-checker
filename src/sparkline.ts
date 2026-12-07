@@ -2,6 +2,8 @@
 
 export interface SparkGeometry {
   line: string;
+  /** Closed path under the line, for the filled area. */
+  area: string;
   referenceY: number | null;
 }
 
@@ -16,7 +18,7 @@ export function sparkGeometry(
   height: number,
   padding = 1.5,
 ): SparkGeometry {
-  if (points.length < 2) return { line: "", referenceY: null };
+  if (points.length < 2) return { line: "", area: "", referenceY: null };
   const t0 = points[0][0];
   const t1 = points[points.length - 1][0];
   let lo = Infinity;
@@ -39,8 +41,10 @@ export function sparkGeometry(
     const x = ((t - t0) / tSpan) * width;
     parts.push(`${i === 0 ? "M" : "L"}${x.toFixed(2)} ${y(v).toFixed(2)}`);
   }
+  const line = parts.join("");
   return {
-    line: parts.join(""),
+    line,
+    area: `${line}L${width.toFixed(2)} ${height}L0 ${height}Z`,
     referenceY: reference !== null && Number.isFinite(reference) ? Number(y(reference).toFixed(2)) : null,
   };
 }
@@ -52,6 +56,7 @@ export const SPARK_H = 24;
 export interface SparkView {
   svg: SVGSVGElement;
   path: SVGPathElement;
+  area: SVGPathElement;
   base: SVGLineElement;
   lastKey: string;
 }
@@ -66,10 +71,12 @@ export function createSpark(): SparkView {
   base.setAttribute("class", "spark-base");
   base.setAttribute("x1", "0");
   base.setAttribute("x2", String(SPARK_W));
+  const area = document.createElementNS(SVG_NS, "path");
+  area.setAttribute("class", "spark-area");
   const path = document.createElementNS(SVG_NS, "path");
   path.setAttribute("class", "spark-line");
-  svg.append(base, path);
-  return { svg, path, base, lastKey: "" };
+  svg.append(area, base, path);
+  return { svg, path, area, base, lastKey: "" };
 }
 
 export function updateSpark(view: SparkView, points: [number, number][], reference: number | null): void {
@@ -79,6 +86,7 @@ export function updateSpark(view: SparkView, points: [number, number][], referen
   view.lastKey = key;
   const g = sparkGeometry(points, reference, SPARK_W, SPARK_H);
   view.path.setAttribute("d", g.line);
+  view.area.setAttribute("d", g.area);
   if (g.referenceY === null) {
     view.base.setAttribute("visibility", "hidden");
   } else {

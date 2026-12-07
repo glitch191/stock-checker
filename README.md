@@ -15,7 +15,7 @@ A small Windows app that lives in the notification area (system tray) and shows 
 - Price alerts shown as Windows notifications, firing once per crossing
 - Tray tooltip summary and an icon that turns green, red or grey with the average daily change
 - Popup mode (closes when you click elsewhere or press Escape) or pinned mode (always visible)
-- Zoom from 100 % to 200 %, light and dark theme following Windows, optional start with Windows
+- Dark trading-screen look with market breadth (symbols up, down, average change), zoom from 100 % to 200 %, optional start with Windows
 
 ## Download
 

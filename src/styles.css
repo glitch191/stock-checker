@@ -1,48 +1,28 @@
 /* Sizes are in rem: the root font size carries the interface zoom
    (125 % by default), so 1rem = 16px at 100 %. */
 
+/* Trading terminal palette: always dark, like market screens. */
 :root {
-  --bg: #f6f7f8;
-  --surface: #ffffff;
-  --surface-2: #eef0f2;
-  --border: #d9dce1;
-  --text: #1c1f24;
-  --muted: #5b6270;
-  --accent: #2563c9;
-  --accent-soft: #e3ecfa;
-  --up: #17773f;
-  --down: #c0302f;
-  --up-tint: rgba(23, 119, 63, 0.12);
-  --down-tint: rgba(192, 48, 47, 0.12);
-  --warn: #8a5a00;
-  --warn-bg: #fff4dc;
-  --error-bg: #fdecec;
-  --info-bg: #e9eef6;
-  --focus: #2563c9;
+  --bg: #0b0f14;
+  --surface: #111821;
+  --surface-2: #18212c;
+  --border: #233040;
+  --text: #e6edf3;
+  --muted: #8b98a8;
+  --accent: #f0b429;
+  --accent-soft: rgba(240, 180, 41, 0.14);
+  --up: #26d07c;
+  --down: #ff4d5e;
+  --up-tint: rgba(38, 208, 124, 0.16);
+  --down-tint: rgba(255, 77, 94, 0.16);
+  --warn: #f0b429;
+  --warn-bg: #2a2210;
+  --error-bg: #2c1418;
+  --info-bg: #13202e;
+  --focus: #f0b429;
   --radius: 4px;
-  color-scheme: light dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1d1f23;
-    --surface: #25282d;
-    --surface-2: #2d3036;
-    --border: #3a3e46;
-    --text: #e7e9ec;
-    --muted: #a2a8b3;
-    --accent: #7aa7f5;
-    --accent-soft: #2b3a52;
-    --up: #4fc483;
-    --down: #ff7a75;
-    --up-tint: rgba(79, 196, 131, 0.14);
-    --down-tint: rgba(255, 122, 117, 0.14);
-    --warn: #f0c060;
-    --warn-bg: #3a3122;
-    --error-bg: #43292a;
-    --info-bg: #2a3240;
-    --focus: #7aa7f5;
-  }
+  --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  color-scheme: dark;
 }
 
 *,
@@ -725,3 +705,93 @@ body.browser-preview #app {
   width: var(--frame-w, 450px);
   height: var(--frame-h, 300px);
 }
+
+/* Trading look ----------------------------------------------------------- */
+
+.bar {
+  background: linear-gradient(180deg, #141d28, var(--surface));
+  border-bottom-color: var(--accent);
+}
+
+.title h1 {
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 0.8125rem;
+  color: var(--accent);
+}
+
+.status {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+}
+
+.breadth {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.3125rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.breadth .up { color: var(--up); }
+.breadth .down { color: var(--down); }
+.breadth .avg { margin-left: auto; }
+
+.search-field {
+  background: var(--bg);
+}
+
+.row {
+  background: var(--surface);
+  border-left: 3px solid transparent;
+}
+
+.row[data-dir="up"] { border-left-color: var(--up); }
+.row[data-dir="down"] { border-left-color: var(--down); }
+
+.row-main {
+  padding-left: 0.625rem;
+}
+
+.sym {
+  font-family: var(--mono);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.price .value {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.change {
+  display: inline-block;
+  margin-top: 0.125rem;
+  padding: 0.0625rem 0.375rem;
+  border-radius: 3px;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.row[data-dir="up"] .change { background: var(--up-tint); }
+.row[data-dir="down"] .change { background: var(--down-tint); }
+
+.spark-area { stroke: none; opacity: 0.22; fill: var(--muted); }
+.row[data-dir="up"] .spark-area { fill: var(--up); }
+.row[data-dir="down"] .spark-area { fill: var(--down); }
+
+.badge {
+  color: var(--accent);
+  border-color: rgba(240, 180, 41, 0.35);
+}
+
+.facts dd, .alert-rule input { font-family: var(--mono); }
+
+.button.primary { color: #0b0f14; font-weight: 600; }
+
+.icon-button[aria-pressed="true"] { color: var(--accent); }

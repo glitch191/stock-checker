@@ -1,7 +1,7 @@
 import "./styles.css";
 import { createApi, isTauri, type Api } from "./api";
 import { DiagnosticsPanel } from "./diagnostics";
-import { formatTime } from "./format";
+import { arrow, formatSigned, formatTime } from "./format";
 import { icon } from "./icons";
 import { SearchBox } from "./search";
 import { SettingsPanel } from "./settingsPanel";
@@ -40,6 +40,7 @@ class App {
           <button type="button" class="icon-button" data-action="settings" title="Settings" aria-label="Settings">${icon("sliders")}</button>
         </div>
       </header>
+      <div class="breadth" hidden></div>
       <div class="banners"></div>
       <div class="scroll"><div class="scroll-inner"></div></div>`;
     this.status = this.app.querySelector(".status")!;
@@ -108,6 +109,7 @@ class App {
     this.snapshot = snap;
     this.setPinned(snap.settings.pinned);
     this.renderStatus(snap);
+    this.renderBreadth(snap);
     this.renderBanners(snap);
     this.watchlist.render(snap.rows);
     this.search.refreshTracked();
@@ -125,6 +127,23 @@ class App {
       this.status.title = text;
     }
     this.status.classList.toggle("warn", snap.stale);
+  }
+
+  /** Market breadth: how many symbols are up and down, and the average change. */
+  private renderBreadth(snap: Snapshot): void {
+    const el = this.app.querySelector<HTMLElement>(".breadth")!;
+    const changes = snap.rows.flatMap((r) => (r.quote && !r.stale ? [r.quote.changePercent] : []));
+    el.hidden = changes.length === 0;
+    if (el.hidden) return;
+    const up = changes.filter((c) => c > 0).length;
+    const down = changes.filter((c) => c < 0).length;
+    const avg = changes.reduce((a, b) => a + b, 0) / changes.length;
+    const cls = avg > 0 ? "up" : avg < 0 ? "down" : "";
+    const html =
+      `<span class="up">${arrow("up")} ${up} up</span>` +
+      `<span class="down">${arrow("down")} ${down} down</span>` +
+      `<span class="avg ${cls}">Avg ${formatSigned(avg, 2)}%</span>`;
+    if (el.innerHTML !== html) el.innerHTML = html;
   }
 
   private renderBanners(snap: Snapshot): void {
