@@ -2,6 +2,7 @@
 
 export type AssetKind = "Stock" | "Etf" | "Crypto";
 export type MarketState = "Pre" | "Open" | "Post" | "Closed" | "Always";
+export type Theme = "Dark" | "Light";
 export type AlertKind = "PriceAbove" | "PriceBelow" | "ChangeAbove" | "ChangeBelow";
 
 export interface AlertRule {
@@ -58,6 +59,7 @@ export interface Settings {
   zoom: number;
   pinned: boolean;
   alertsPaused: boolean;
+  theme: Theme;
 }
 
 export interface Row {
@@ -82,6 +84,7 @@ export interface SettingsPatch {
   zoom?: number;
   alertsPaused?: boolean;
   pinned?: boolean;
+  theme?: Theme;
 }
 
 export interface Diagnostics {

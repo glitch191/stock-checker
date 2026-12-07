@@ -2,7 +2,7 @@
 
 use crate::alerts::{AlertKind, AlertRule};
 use crate::provider::SearchResult;
-use crate::settings::{WatchItem, MAX_SYMBOLS};
+use crate::settings::{Theme, WatchItem, MAX_SYMBOLS};
 use crate::state::{lock, AppState, Snapshot};
 use crate::{poller, tray, window};
 use serde::{Deserialize, Serialize};
@@ -117,6 +117,7 @@ pub struct SettingsPatch {
     pub zoom: Option<f64>,
     pub alerts_paused: Option<bool>,
     pub pinned: Option<bool>,
+    pub theme: Option<Theme>,
 }
 
 #[tauri::command]
@@ -134,6 +135,9 @@ pub fn update_settings(patch: SettingsPatch, app: AppHandle, state: AppStateRef<
         }
         if let Some(v) = patch.alerts_paused {
             settings.alerts_paused = v;
+        }
+        if let Some(v) = patch.theme {
+            settings.theme = v;
         }
         settings.sanitize();
     }

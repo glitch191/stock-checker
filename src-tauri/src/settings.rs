@@ -32,6 +32,14 @@ pub struct Settings {
     pub zoom: f64,
     pub pinned: bool,
     pub alerts_paused: bool,
+    pub theme: Theme,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+pub enum Theme {
+    #[default]
+    Dark,
+    Light,
 }
 
 impl Default for Settings {
@@ -43,6 +51,7 @@ impl Default for Settings {
             zoom: DEFAULT_ZOOM,
             pinned: false,
             alerts_paused: false,
+            theme: Theme::Dark,
         }
     }
 }

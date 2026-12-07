@@ -6,7 +6,7 @@ import { arrow, formatSigned, formatTime } from "./format";
 import { icon } from "./icons";
 import { SearchBox } from "./search";
 import { SettingsPanel } from "./settingsPanel";
-import type { Snapshot } from "./types";
+import type { Snapshot, Theme } from "./types";
 import { Watchlist } from "./watchlist";
 import { applyZoom, clampZoom, DEFAULT_ZOOM, stepZoom, windowWidth } from "./zoom";
 
@@ -57,6 +57,7 @@ class App {
       () => this.showView("list"),
       (z) => this.setZoom(z),
       (p) => void api.updateSettings({ pinned: p }),
+      (t) => this.setTheme(t),
     );
     this.diagnostics = new DiagnosticsPanel(api, layout);
     this.banners.after(this.search.root);
@@ -93,6 +94,7 @@ class App {
     const snap = await this.api.getSnapshot();
     this.zoom = clampZoom(snap.settings.zoom);
     applyZoom(this.zoom);
+    applyTheme(snap.settings.theme);
     this.render(snap);
     const params = new URLSearchParams(location.search);
     if (!isTauri()) this.applyPreviewParams(params);
@@ -207,6 +209,12 @@ class App {
     if (this.snapshot) this.snapshot.settings.pinned = pinned;
   }
 
+  private setTheme(theme: Theme): void {
+    applyTheme(theme);
+    if (this.snapshot) this.snapshot.settings.theme = theme;
+    void this.api.updateSettings({ theme });
+  }
+
   private setZoom(z: number): void {
     this.zoom = clampZoom(z);
     applyZoom(this.zoom);
@@ -300,6 +308,11 @@ class App {
     if (params.get("settings") === "1") this.showView("settings");
     if (params.get("diag") === "1") this.diagnostics.toggle();
   }
+}
+
+/** Dark is the default; the light theme is opt-in from Settings. */
+function applyTheme(theme: Theme): void {
+  document.documentElement.dataset.theme = theme === "Light" ? "light" : "dark";
 }
 
 void createApi().then((api) => new App(api).start());

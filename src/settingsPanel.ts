@@ -2,7 +2,7 @@
 
 import type { Api } from "./api";
 import { icon } from "./icons";
-import type { Settings } from "./types";
+import type { Settings, Theme } from "./types";
 import { ZOOM_STEPS } from "./zoom";
 
 const REFRESH_CHOICES = [5, 10, 15, 30, 60];
@@ -10,6 +10,7 @@ const REFRESH_CHOICES = [5, 10, 15, 30, 60];
 export class SettingsPanel {
   readonly root: HTMLElement;
   private readonly refresh: HTMLSelectElement;
+  private readonly theme: HTMLSelectElement;
   private readonly zoom: HTMLSelectElement;
   private readonly paused: HTMLInputElement;
   private readonly autostart: HTMLInputElement;
@@ -20,6 +21,7 @@ export class SettingsPanel {
     onBack: () => void,
     onZoom: (zoom: number) => void,
     onPinned: (pinned: boolean) => void,
+    onTheme: (theme: Theme) => void,
   ) {
     this.root = document.createElement("section");
     this.root.className = "settings";
@@ -28,6 +30,10 @@ export class SettingsPanel {
       <div class="settings-head">
         <button type="button" class="button back">${icon("back")}<span>Back</span></button>
         <h2>Settings</h2>
+      </div>
+      <div class="field">
+        <label for="set-theme">Theme</label>
+        <select id="set-theme"><option value="Dark">Dark</option><option value="Light">Light</option></select>
       </div>
       <div class="field">
         <label for="set-refresh">Refresh every</label>
@@ -51,6 +57,7 @@ export class SettingsPanel {
       </div>`;
     const q = <T extends HTMLElement>(s: string) => this.root.querySelector<T>(s)!;
     this.refresh = q("#set-refresh");
+    this.theme = q("#set-theme");
     this.zoom = q("#set-zoom");
     this.paused = q("#set-paused");
     this.autostart = q("#set-autostart");
@@ -58,6 +65,7 @@ export class SettingsPanel {
 
     q(".back").addEventListener("click", onBack);
     this.refresh.addEventListener("change", () => void api.updateSettings({ refreshSecs: Number(this.refresh.value) }));
+    this.theme.addEventListener("change", () => onTheme(this.theme.value as Theme));
     this.zoom.addEventListener("change", () => onZoom(Number(this.zoom.value)));
     this.paused.addEventListener("change", () => void api.updateSettings({ alertsPaused: this.paused.checked }));
     this.pinned.addEventListener("change", () => onPinned(this.pinned.checked));
@@ -74,6 +82,7 @@ export class SettingsPanel {
 
   update(settings: Settings): void {
     this.refresh.value = String(settings.refreshSecs);
+    this.theme.value = settings.theme;
     this.setZoom(settings.zoom);
     this.paused.checked = settings.alertsPaused;
     this.pinned.checked = settings.pinned;

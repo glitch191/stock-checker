@@ -96,6 +96,7 @@ export function createMockApi(): Api {
     zoom: Number(params.get("zoom") ?? "1.25"),
     pinned: false,
     alertsPaused: false,
+    theme: (params.get("theme") === "light" ? "Light" : "Dark") as "Dark" | "Light",
   };
   const stale = params.get("stale") === "1";
   let warning: string | null = params.get("warning") === "1" ? "The settings file was damaged and has been reset." : null;

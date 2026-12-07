@@ -23,7 +23,35 @@
   --radius: 4px;
   /* JetBrains Mono (OFL), bundled through Fontsource. */
   --num: "JetBrains Mono Variable", Consolas, ui-monospace, monospace;
+  --bar-top: #141d28;
+  --badge-border: rgba(240, 180, 41, 0.35);
+  --on-accent: #0b0f14;
   color-scheme: dark;
+}
+
+/* Optional light theme (Settings > Theme). Same layout, paper-like colors. */
+:root[data-theme="light"] {
+  --bg: #eef1f5;
+  --surface: #ffffff;
+  --surface-2: #f3f5f8;
+  --border: #d3d9e1;
+  --text: #111821;
+  --muted: #566170;
+  --accent: #9a6400;
+  --accent-soft: rgba(154, 100, 0, 0.1);
+  --up: #0f8a4f;
+  --down: #d1283b;
+  --up-tint: rgba(15, 138, 79, 0.12);
+  --down-tint: rgba(209, 40, 59, 0.1);
+  --warn: #8a5a00;
+  --warn-bg: #fff4dc;
+  --error-bg: #fdecee;
+  --info-bg: #e7eef7;
+  --focus: #9a6400;
+  --bar-top: #f7f9fb;
+  --badge-border: rgba(154, 100, 0, 0.35);
+  --on-accent: #ffffff;
+  color-scheme: light;
 }
 
 *,
@@ -710,7 +738,7 @@ body.browser-preview #app {
 /* Trading look ----------------------------------------------------------- */
 
 .bar {
-  background: linear-gradient(180deg, #141d28, var(--surface));
+  background: linear-gradient(180deg, var(--bar-top), var(--surface));
   border-bottom-color: var(--accent);
 }
 
@@ -788,12 +816,12 @@ body.browser-preview #app {
 
 .badge {
   color: var(--accent);
-  border-color: rgba(240, 180, 41, 0.35);
+  border-color: var(--badge-border);
 }
 
 .facts dd, .alert-rule input { font-family: var(--num); }
 
-.button.primary { color: #0b0f14; font-weight: 600; }
+.button.primary { color: var(--on-accent); font-weight: 600; }
 
 .icon-button[aria-pressed="true"] { color: var(--accent); }
 
