@@ -15,11 +15,19 @@ use tokio::task::JoinSet;
 const MAX_CONCURRENT: usize = 4;
 const CLOSED_INTERVAL: u64 = 300;
 const MAX_BACKOFF: u64 = 300;
+/// Retry delay while no request has succeeded since launch: at Windows
+/// sign-in the network is often not ready yet, and the backoff would
+/// otherwise leave the tray icon grey for minutes.
+const WARM_UP_RETRY: u64 = 10;
 
-/// Seconds to wait before the next request for a symbol.
-pub fn interval_for(refresh_secs: u32, market: Option<MarketState>, failures: u32) -> u64 {
+/// Seconds to wait before the next request for a symbol. `warming_up` is
+/// true until the first successful request since launch.
+pub fn interval_for(refresh_secs: u32, market: Option<MarketState>, failures: u32, warming_up: bool) -> u64 {
     let base = refresh_secs as u64;
     if failures > 0 {
+        if warming_up {
+            return WARM_UP_RETRY;
+        }
         return (base.saturating_mul(1u64 << failures.min(6))).min(MAX_BACKOFF);
     }
     match market {
@@ -63,6 +71,7 @@ pub async fn run(app: AppHandle, state: Arc<AppState>) {
 }
 
 fn due_symbols(state: &AppState, force: bool) -> Vec<(String, AssetKind)> {
+    let warming_up = lock(&state.diagnostics).ok_count == 0;
     let settings = lock(&state.settings);
     let quotes = lock(&state.quotes);
     let now = Instant::now();
@@ -76,7 +85,7 @@ fn due_symbols(state: &AppState, force: bool) -> Vec<(String, AssetKind)> {
                 return true;
             }
             let market = entry.quote.as_ref().map(|q| q.market_state);
-            let wait = interval_for(settings.refresh_secs, market, entry.failures);
+            let wait = interval_for(settings.refresh_secs, market, entry.failures, warming_up);
             now.duration_since(last) >= Duration::from_secs(wait)
         })
         .map(|item| (item.symbol.clone(), item.kind))
@@ -195,12 +204,20 @@ mod tests {
 
     #[test]
     fn intervals() {
-        assert_eq!(interval_for(15, Some(MarketState::Open), 0), 15);
-        assert_eq!(interval_for(15, Some(MarketState::Always), 0), 15);
-        assert_eq!(interval_for(15, Some(MarketState::Closed), 0), 300);
-        assert_eq!(interval_for(15, None, 0), 15);
-        assert_eq!(interval_for(15, Some(MarketState::Open), 1), 30);
-        assert_eq!(interval_for(15, Some(MarketState::Open), 2), 60);
-        assert_eq!(interval_for(15, Some(MarketState::Open), 10), 300);
+        assert_eq!(interval_for(15, Some(MarketState::Open), 0, false), 15);
+        assert_eq!(interval_for(15, Some(MarketState::Always), 0, false), 15);
+        assert_eq!(interval_for(15, Some(MarketState::Closed), 0, false), 300);
+        assert_eq!(interval_for(15, None, 0, false), 15);
+        assert_eq!(interval_for(15, Some(MarketState::Open), 1, false), 30);
+        assert_eq!(interval_for(15, Some(MarketState::Open), 2, false), 60);
+        assert_eq!(interval_for(15, Some(MarketState::Open), 10, false), 300);
+    }
+
+    #[test]
+    fn retries_quickly_until_the_first_success() {
+        assert_eq!(interval_for(15, None, 1, true), 10);
+        assert_eq!(interval_for(15, None, 8, true), 10);
+        // Without failures the warm-up changes nothing.
+        assert_eq!(interval_for(15, None, 0, true), 15);
     }
 }

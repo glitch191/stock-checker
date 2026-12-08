@@ -1,4 +1,5 @@
 mod alerts;
+mod autostart;
 mod commands;
 mod poller;
 mod position;
@@ -24,11 +25,15 @@ fn demo_requested() -> bool {
 pub fn run() {
     let started_by_autostart = std::env::args().any(|a| a == AUTOSTART_ARG);
 
-    tauri::Builder::default()
-        // Must be registered first: a second launch only opens the existing window.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            window::show(app, true);
-        }))
+    let builder = tauri::Builder::default();
+    // Must be registered first: a second launch only opens the existing window.
+    // Development builds skip it, so a forgotten one can never stop the
+    // installed app from starting.
+    #[cfg(not(debug_assertions))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        window::show(app, true);
+    }));
+    builder
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -41,11 +46,14 @@ pub fn run() {
                 Provider::Yahoo(YahooProvider::new().map_err(|e| e.to_string())?)
             };
             let config_dir = app.path().app_config_dir()?;
-            let state = Arc::new(AppState::new(provider, config_dir.join("settings.json"), !started_by_autostart));
+            // Development builds keep their own settings next to the installed app's.
+            let settings_file = if cfg!(debug_assertions) { "settings-dev.json" } else { "settings.json" };
+            let state = Arc::new(AppState::new(provider, config_dir.join(settings_file), !started_by_autostart));
             app.manage(state.clone());
 
             let handle = app.handle().clone();
             window::setup(&handle, &state);
+            autostart::repair(&handle);
             tray::create(&handle, &state)?;
             tauri::async_runtime::spawn(poller::run(handle, state));
             Ok(())

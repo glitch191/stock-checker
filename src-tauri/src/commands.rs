@@ -211,11 +211,12 @@ pub struct DiagnosticsView {
 #[tauri::command]
 pub fn get_diagnostics(state: AppStateRef<'_>) -> DiagnosticsView {
     let refresh = lock(&state.settings).refresh_secs as u64;
+    let warming_up = lock(&state.diagnostics).ok_count == 0;
     let next = lock(&state.quotes)
         .values()
         .filter_map(|e| {
             let market = e.quote.as_ref().map(|q| q.market_state);
-            let wait = poller::interval_for(refresh as u32, market, e.failures);
+            let wait = poller::interval_for(refresh as u32, market, e.failures, warming_up);
             e.last_attempt.map(|t| wait.saturating_sub(t.elapsed().as_secs()))
         })
         .min();
