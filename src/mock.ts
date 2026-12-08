@@ -131,6 +131,11 @@ export function createMockApi(): Api {
     const symbol = i < INSTRUMENTS.length ? inst.symbol : `${inst.symbol.split(/[.-]/)[0]}${i}`;
     const item = watchItem(inst, symbol);
     if (i === 0) item.alerts = [{ id: 1, kind: "PriceAbove", value: Math.round(inst.base * 1.05), armed: true }];
+    // Sample positions for ?portfolio=1: one without a cost, one symbol not held.
+    if (params.get("portfolio") === "1" && i !== 2) {
+      const quantity = inst.kind === "Crypto" ? 0.35 : [12, 40, 0, 150, 25][i % 5];
+      item.holding = { quantity, unitCost: i === 3 ? null : Number((inst.base * (i % 2 ? 1.08 : 0.82)).toFixed(2)) };
+    }
     items.push(item);
     quotes.set(symbol, { ...makeQuote(inst, i), symbol });
   }
@@ -143,6 +148,7 @@ export function createMockApi(): Api {
     alertsPaused: false,
     theme: (params.get("theme") === "light" ? "Light" : "Dark") as "Dark" | "Light",
     chartRange: (params.get("range") ?? "Day") as ChartRange,
+    portfolioMode: params.get("portfolio") === "1",
   };
   const stale = params.get("stale") === "1";
   let warning: string | null = params.get("warning") === "1" ? "The settings file was damaged and has been reset." : null;
@@ -205,6 +211,11 @@ export function createMockApi(): Api {
       if (from < 0) return;
       const [item] = settings.watchlist.splice(from, 1);
       settings.watchlist.splice(Math.min(toIndex, settings.watchlist.length), 0, item);
+      changed();
+    },
+    setHolding: async (symbol, holding) => {
+      const item = settings.watchlist.find((i) => i.symbol === symbol);
+      if (item) item.holding = holding;
       changed();
     },
     setAlerts: async (symbol, rules) => {

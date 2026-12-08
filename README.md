@@ -24,6 +24,11 @@ A small Windows app that lives in the notification area (system tray) and shows 
 - Click a chart to open it large: the price, the date and the change since the start of the period are shown for the point under the pointer, or step through points with the arrow keys
 - The large chart uses the finest data Yahoo keeps: hourly points over the last two years, daily points before. Every trading day gets the same width, so nights and weekends take no room
 
+**Portfolio**
+- Enter the quantity held and, if you like, the average cost per unit for any symbol
+- Portfolio mode (briefcase button) lists only the symbols you hold, with their market value, the value change over the chosen period and the total gain against the average cost
+- Totals per currency (USD and CAD are added up separately, without conversion)
+
 **Alerts and tray**
 - Price and daily change alerts shown as Windows notifications, firing once per crossing
 - Tray tooltip summary and an icon that turns green, red or grey with the average daily change
@@ -53,7 +58,8 @@ Requirements: Windows 10 or 11 (64-bit) with the Microsoft Edge WebView2 runtime
 - Left-click the tray icon to open or close the window; right-click for the menu (Show/Hide, Pin window, Refresh now, Settings, Start with Windows, Quit).
 - Type in the search field (Ctrl + F or `/`), then press Enter or click a result to add it.
 - Pick a period with the buttons under the market breadth bar (1D to All). The choice is remembered.
-- Click a row (or press Enter on it) to see the day and period ranges, edit alerts, open the large chart or remove the symbol. Reorder rows by dragging them, or with Alt + Up and Alt + Down. Delete removes the focused row.
+- Click a row (or press Enter on it) to see the day and period ranges, enter a position (quantity and average cost), edit alerts, open the large chart or remove the symbol. Reorder rows by dragging them, or with Alt + Up and Alt + Down. Delete removes the focused row.
+- Click the briefcase button to switch between the watchlist and portfolio mode. The choice is remembered.
 - Click a row's small chart to open the large one. Move the pointer over it, or use Left and Right (Shift for bigger steps, Home and End for the ends). Escape or Back returns to the watchlist.
 - Ctrl + plus, Ctrl + minus and Ctrl + mouse wheel change the zoom; Ctrl + 0 returns to 125 %.
 - Ctrl + Shift + D shows diagnostics: display refresh rate, frame times and data source statistics.
@@ -80,7 +86,7 @@ cargo test --manifest-path src-tauri/Cargo.toml
 npx tauri build            # portable exe and NSIS installer in src-tauri/target/release
 ```
 
-`npm run dev` alone serves the interface in a browser with fictional data, for layout work. URL options: `?count=0|5|30`, `?search=text`, `?zoom=1.5`, `?expand=ACMA`, `?chart=ACMA`, `?range=Year`, `?theme=light`, `?settings=1`, `?stale=1`, `?warning=1`, `?diag=1`.
+`npm run dev` alone serves the interface in a browser with fictional data, for layout work. URL options: `?count=0|5|30`, `?search=text`, `?zoom=1.5`, `?expand=ACMA`, `?chart=ACMA`, `?range=Year`, `?theme=light`, `?portfolio=1`, `?settings=1`, `?stale=1`, `?warning=1`, `?diag=1`.
 
 Settings are stored in `%APPDATA%\com.stockchecker.app\settings.json`. No environment configuration is required.
 
@@ -97,7 +103,8 @@ Measured on the release build in demo mode, window hidden, 30 seconds: about 0.1
 ```
 src/                    Interface (TypeScript, no framework)
   main.ts               Window layout, views, keyboard shortcuts, zoom, sizing
-  watchlist.ts          Rows, detail panel, alerts editor, reordering
+  watchlist.ts          Rows, detail panel, position and alerts editors, reordering
+  portfolio.ts          Position values, gains and totals per currency
   periods.ts            Period choices, history cache, change over a period
   chartView.ts          Large chart with pointer and keyboard readout
   sparkline.ts          Small row charts

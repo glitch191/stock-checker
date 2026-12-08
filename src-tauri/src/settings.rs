@@ -21,6 +21,25 @@ pub struct WatchItem {
     pub kind: AssetKind,
     #[serde(default)]
     pub alerts: Vec<AlertRule>,
+    /// Position held in this symbol, for the portfolio view.
+    #[serde(default)]
+    pub holding: Option<Holding>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Holding {
+    /// Units held; fractions are allowed (cryptocurrencies).
+    pub quantity: f64,
+    /// Average cost per unit in the symbol's currency, when known.
+    #[serde(default)]
+    pub unit_cost: Option<f64>,
+}
+
+impl Holding {
+    pub fn is_valid(&self) -> bool {
+        self.quantity.is_finite() && self.quantity > 0.0 && self.unit_cost.is_none_or(|c| c.is_finite() && c >= 0.0)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -34,6 +53,7 @@ pub struct Settings {
     pub alerts_paused: bool,
     pub theme: Theme,
     pub chart_range: ChartRange,
+    pub portfolio_mode: bool,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
@@ -54,6 +74,7 @@ impl Default for Settings {
             alerts_paused: false,
             theme: Theme::Dark,
             chart_range: ChartRange::Day,
+            portfolio_mode: false,
         }
     }
 }
@@ -72,6 +93,9 @@ impl Settings {
         self.watchlist.truncate(MAX_SYMBOLS);
         for item in &mut self.watchlist {
             item.alerts.retain(|r| r.value.is_finite());
+            if item.holding.is_some_and(|h| !h.is_valid()) {
+                item.holding = None;
+            }
         }
     }
 
@@ -138,7 +162,7 @@ mod tests {
     }
 
     fn item(symbol: &str) -> WatchItem {
-        WatchItem { symbol: symbol.into(), name: symbol.into(), exchange: "NASDAQ".into(), kind: AssetKind::Stock, alerts: vec![] }
+        WatchItem { symbol: symbol.into(), name: symbol.into(), exchange: "NASDAQ".into(), kind: AssetKind::Stock, alerts: vec![], holding: None }
     }
 
     #[test]
@@ -149,6 +173,8 @@ mod tests {
         s.watchlist.push(item("AAPL"));
         s.watchlist[0].alerts.push(AlertRule { id: 1, kind: AlertKind::PriceAbove, value: 200.0, armed: true });
         s.pinned = true;
+        s.watchlist[0].holding = Some(Holding { quantity: 2.5, unit_cost: Some(180.0) });
+        s.portfolio_mode = true;
         save(&path, &s).unwrap();
         let (loaded, warning) = load(&path);
         assert_eq!(loaded, s);
@@ -189,5 +215,28 @@ mod tests {
         assert_eq!(s.zoom, 2.0);
         assert_eq!(s.watchlist.len(), MAX_SYMBOLS);
         assert_eq!(s.watchlist[1].symbol, "MSFT");
+    }
+
+    #[test]
+    fn sanitize_drops_invalid_holdings() {
+        let mut s = Settings::default();
+        s.watchlist = vec![item("A"), item("B"), item("C"), item("D")];
+        s.watchlist[0].holding = Some(Holding { quantity: 0.0, unit_cost: None });
+        s.watchlist[1].holding = Some(Holding { quantity: 3.0, unit_cost: Some(-1.0) });
+        s.watchlist[2].holding = Some(Holding { quantity: f64::NAN, unit_cost: None });
+        s.watchlist[3].holding = Some(Holding { quantity: 0.5, unit_cost: None });
+        s.sanitize();
+        assert_eq!(s.watchlist[0].holding, None);
+        assert_eq!(s.watchlist[1].holding, None);
+        assert_eq!(s.watchlist[2].holding, None);
+        assert_eq!(s.watchlist[3].holding, Some(Holding { quantity: 0.5, unit_cost: None }));
+    }
+
+    #[test]
+    fn older_settings_without_holdings_still_load() {
+        let json = r#"{"watchlist":[{"symbol":"AAPL","name":"Apple","exchange":"NASDAQ","kind":"Stock"}]}"#;
+        let s: Settings = serde_json::from_str(json).unwrap();
+        assert_eq!(s.watchlist[0].holding, None);
+        assert!(!s.portfolio_mode);
     }
 }

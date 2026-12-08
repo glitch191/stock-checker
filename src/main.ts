@@ -3,9 +3,10 @@ import "./styles.css";
 import { createApi, isTauri, type Api } from "./api";
 import { ChartView, type ChartData } from "./chartView";
 import { DiagnosticsPanel } from "./diagnostics";
-import { arrow, formatSigned, formatTime } from "./format";
+import { arrow, formatNumber, formatSigned, formatTime } from "./format";
 import { icon } from "./icons";
-import { HistoryStore, periodView, RANGES } from "./periods";
+import { HistoryStore, periodView, rangeLabel, RANGES } from "./periods";
+import { totalsByCurrency } from "./portfolio";
 import { SearchBox } from "./search";
 import { SettingsPanel } from "./settingsPanel";
 import type { ChartRange, Snapshot, Theme } from "./types";
@@ -18,6 +19,7 @@ class App {
   private view: "list" | "settings" | "chart" = "list";
   private fitQueued = false;
   private range: ChartRange = "Day";
+  private portfolio = false;
   private readonly histories: HistoryStore;
 
   private readonly app = document.getElementById("app")!;
@@ -42,6 +44,7 @@ class App {
           <span class="status" role="status"></span>
         </div>
         <div class="actions">
+          <button type="button" class="icon-button" data-action="portfolio" title="Portfolio mode" aria-label="Portfolio mode" aria-pressed="false">${icon("briefcase")}</button>
           <button type="button" class="icon-button" data-action="refresh" title="Refresh now" aria-label="Refresh now">${icon("refresh")}</button>
           <button type="button" class="icon-button" data-action="pin" title="Pin window" aria-label="Pin window" aria-pressed="false">${icon("pin")}</button>
           <button type="button" class="icon-button" data-action="settings" title="Settings" aria-label="Settings">${icon("sliders")}</button>
@@ -94,6 +97,7 @@ class App {
 
     this.app.querySelector(".actions")!.addEventListener("click", (e) => {
       const action = (e.target as HTMLElement).closest<HTMLElement>("[data-action]")?.dataset.action;
+      if (action === "portfolio") this.setPortfolio(!this.portfolio);
       if (action === "refresh") void api.refreshNow();
       if (action === "pin") void api.updateSettings({ pinned: this.pinButton.getAttribute("aria-pressed") !== "true" });
       if (action === "settings") this.showView(this.view === "settings" ? "list" : "settings");
@@ -125,6 +129,7 @@ class App {
     applyZoom(this.zoom);
     applyTheme(snap.settings.theme);
     this.range = snap.settings.chartRange ?? "Day";
+    this.portfolio = snap.settings.portfolioMode ?? false;
     this.render(snap);
     const params = new URLSearchParams(location.search);
     if (!isTauri()) this.applyPreviewParams(params);
@@ -181,8 +186,12 @@ class App {
     this.periods.querySelectorAll<HTMLElement>("[data-range]").forEach((b) => {
       b.setAttribute("aria-pressed", String(b.dataset.range === this.range));
     });
-    this.renderBreadth(rows);
-    this.watchlist.render(rows);
+    const portfolioButton = this.app.querySelector<HTMLElement>('[data-action="portfolio"]')!;
+    portfolioButton.setAttribute("aria-pressed", String(this.portfolio));
+    portfolioButton.title = this.portfolio ? "Portfolio mode: on (show the whole watchlist)" : "Portfolio mode: show positions, values and gains";
+    if (this.portfolio) this.renderTotals(rows);
+    else this.renderBreadth(rows);
+    this.watchlist.render(rows, this.portfolio);
     if (this.view === "chart") this.renderChart();
   }
 
@@ -241,9 +250,44 @@ class App {
     this.renderRows();
   }
 
+  private setPortfolio(on: boolean): void {
+    this.portfolio = on;
+    if (this.snapshot) this.snapshot.settings.portfolioMode = on;
+    void this.api.updateSettings({ portfolioMode: on });
+    this.watchlist.collapse();
+    this.renderRows();
+  }
+
+  /** Portfolio totals, one line per currency: value, change over the period, total gain. */
+  private renderTotals(rows: DisplayRow[]): void {
+    const el = this.app.querySelector<HTMLElement>(".breadth")!;
+    const totals = totalsByCurrency(rows);
+    el.hidden = totals.length === 0;
+    el.classList.add("totals");
+    if (el.hidden) return;
+    const label = rangeLabel(this.range);
+    const dirOf = (v: number) => (v > 0 ? "up" : v < 0 ? "down" : "");
+    const html = totals
+      .map((t) => {
+        const change =
+          t.change === null || t.changePercent === null
+            ? `<span class="chg" title="Loading the history">${label} ...</span>`
+            : `<span class="chg ${dirOf(t.change)}" title="Value change over ${label}">${label} ${formatSigned(t.change, 2)} (${formatSigned(t.changePercent, 2)}%)</span>`;
+        const note = t.withoutCost ? `, ${t.withoutCost} position${t.withoutCost === 1 ? "" : "s"} without an average cost left out` : "";
+        const gain =
+          t.gain === null || t.gainPercent === null
+            ? ""
+            : `<span class="gain-total ${dirOf(t.gain)}" title="Total gain against the average costs${note}">Gain ${formatSigned(t.gain, 2)} (${formatSigned(t.gainPercent, 1)}%)</span>`;
+        return `<div class="total-line"><span class="value"><b>${formatNumber(t.value, 2)}</b> ${t.currency}</span><span class="figs">${change}${gain}</span></div>`;
+      })
+      .join("");
+    if (el.innerHTML !== html) el.innerHTML = html;
+  }
+
   /** Market breadth over the selected period: symbols up and down, and the average change. */
   private renderBreadth(rows: DisplayRow[]): void {
     const el = this.app.querySelector<HTMLElement>(".breadth")!;
+    el.classList.remove("totals");
     const changes = rows.flatMap((r) => {
       if (!r.quote || r.stale) return [];
       if (!r.period) return [r.quote.changePercent];

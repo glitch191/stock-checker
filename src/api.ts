@@ -3,6 +3,7 @@
 
 import type {
   AlertInput,
+  Holding,
   AppEvent,
   ChartRange,
   Diagnostics,
@@ -22,6 +23,7 @@ export interface Api {
   removeSymbol(symbol: string): Promise<void>;
   moveSymbol(symbol: string, toIndex: number): Promise<void>;
   setAlerts(symbol: string, rules: AlertInput[]): Promise<void>;
+  setHolding(symbol: string, holding: Holding | null): Promise<void>;
   updateSettings(patch: SettingsPatch): Promise<void>;
   getAutostart(): Promise<boolean>;
   setAutostart(enabled: boolean): Promise<boolean>;
@@ -51,6 +53,7 @@ async function createTauriApi(): Promise<Api> {
     removeSymbol: (symbol) => invoke("remove_symbol", { symbol }),
     moveSymbol: (symbol, toIndex) => invoke("move_symbol", { symbol, toIndex }),
     setAlerts: (symbol, rules) => invoke("set_alerts", { symbol, rules }),
+    setHolding: (symbol, holding) => invoke("set_holding", { symbol, holding }),
     updateSettings: (patch) => invoke("update_settings", { patch }),
     getAutostart: () => invoke("get_autostart"),
     setAutostart: (enabled) => invoke("set_autostart", { enabled }),

@@ -2,7 +2,7 @@
 
 use crate::alerts::{AlertKind, AlertRule};
 use crate::provider::{ChartRange, History, SearchResult};
-use crate::settings::{Theme, WatchItem, MAX_SYMBOLS};
+use crate::settings::{Holding, Theme, WatchItem, MAX_SYMBOLS};
 use crate::state::{lock, AppState, Snapshot};
 use crate::{poller, tray, window};
 use serde::{Deserialize, Serialize};
@@ -55,7 +55,7 @@ pub fn add_symbol(item: WatchItem, app: AppHandle, state: AppStateRef<'_>) -> Re
         if settings.watchlist.len() >= MAX_SYMBOLS {
             return Err(format!("The watchlist is limited to {MAX_SYMBOLS} symbols. Remove one to add another."));
         }
-        settings.watchlist.push(WatchItem { alerts: Vec::new(), ..item });
+        settings.watchlist.push(WatchItem { alerts: Vec::new(), holding: None, ..item });
     }
     changed(&app, &state);
     state.request_refresh();
@@ -124,6 +124,28 @@ pub fn set_alerts(symbol: String, rules: Vec<AlertInput>, app: AppHandle, state:
     Ok(())
 }
 
+/// Sets or clears (`None`) the position held in a symbol.
+#[tauri::command]
+pub fn set_holding(symbol: String, holding: Option<Holding>, app: AppHandle, state: AppStateRef<'_>) -> Result<(), String> {
+    if let Some(h) = holding {
+        if !h.quantity.is_finite() || h.quantity <= 0.0 {
+            return Err("Enter a quantity greater than zero.".into());
+        }
+        if !h.is_valid() {
+            return Err("Enter an average cost of zero or more, or leave it empty.".into());
+        }
+    }
+    {
+        let mut settings = lock(&state.settings);
+        let Some(item) = settings.watchlist.iter_mut().find(|i| i.symbol == symbol) else {
+            return Err(format!("{symbol} is not in your watchlist."));
+        };
+        item.holding = holding;
+    }
+    changed(&app, &state);
+    Ok(())
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsPatch {
@@ -133,6 +155,7 @@ pub struct SettingsPatch {
     pub pinned: Option<bool>,
     pub theme: Option<Theme>,
     pub chart_range: Option<ChartRange>,
+    pub portfolio_mode: Option<bool>,
 }
 
 #[tauri::command]
@@ -150,6 +173,9 @@ pub fn update_settings(patch: SettingsPatch, app: AppHandle, state: AppStateRef<
         }
         if let Some(v) = patch.alerts_paused {
             settings.alerts_paused = v;
+        }
+        if let Some(v) = patch.portfolio_mode {
+            settings.portfolio_mode = v;
         }
         if let Some(v) = patch.chart_range {
             settings.chart_range = v;
