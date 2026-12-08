@@ -66,6 +66,7 @@ pub fn run() {
             commands::remove_symbol,
             commands::move_symbol,
             commands::set_alerts,
+            commands::set_holding,
             commands::update_settings,
             commands::get_autostart,
             commands::set_autostart,

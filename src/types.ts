@@ -25,6 +25,13 @@ export interface WatchItem {
   exchange: string;
   kind: AssetKind;
   alerts: AlertRule[];
+  holding?: Holding | null;
+}
+
+/** Position held in a symbol: units and average cost per unit (its currency). */
+export interface Holding {
+  quantity: number;
+  unitCost: number | null;
 }
 
 export interface SearchResult {
@@ -62,6 +69,7 @@ export interface Settings {
   alertsPaused: boolean;
   theme: Theme;
   chartRange: ChartRange;
+  portfolioMode: boolean;
 }
 
 export interface Row {
@@ -88,6 +96,7 @@ export interface SettingsPatch {
   pinned?: boolean;
   theme?: Theme;
   chartRange?: ChartRange;
+  portfolioMode?: boolean;
 }
 
 export interface Diagnostics {

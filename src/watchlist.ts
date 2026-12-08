@@ -7,15 +7,18 @@ import {
   arrow,
   direction,
   formatChange,
+  formatNumber,
   formatPrice,
+  formatSigned,
   formatTime,
   isPercentAlert,
   marketLabel,
 } from "./format";
 import { icon } from "./icons";
 import { rangeLabel, type PeriodView } from "./periods";
+import { formatQuantity, parseAmount, rowFigures } from "./portfolio";
 import { createSpark, updateSpark, type SparkView } from "./sparkline";
-import type { AlertInput, AlertKind, ChartRange, Row } from "./types";
+import type { AlertInput, AlertKind, ChartRange, Holding, Row } from "./types";
 
 /** A period other than 1D: its view once the history is loaded. */
 export interface PeriodState {
@@ -34,6 +37,7 @@ interface RowView {
   badge: HTMLElement;
   delay: HTMLElement;
   name: HTMLElement;
+  gain: HTMLElement;
   price: HTMLElement;
   currency: HTMLElement;
   change: HTMLElement;
@@ -57,6 +61,9 @@ export class Watchlist {
   private rows: DisplayRow[] = [];
   private expanded: string | null = null;
   private dragSymbol: string | null = null;
+  private portfolio = false;
+  private readonly emptyWatch: HTMLElement;
+  private readonly emptyPortfolio: HTMLElement;
 
   constructor(
     private readonly api: Api,
@@ -68,12 +75,20 @@ export class Watchlist {
     this.root.className = "watchlist";
     this.root.innerHTML = `
       <div class="empty" hidden>
-        <p class="empty-title">Your watchlist is empty.</p>
-        <p>Search above for a company name or a ticker (for example AAPL, SHOP.TO or BTC-USD) and press Enter to add it.</p>
+        <div class="empty-watch">
+          <p class="empty-title">Your watchlist is empty.</p>
+          <p>Search above for a company name or a ticker (for example AAPL, SHOP.TO or BTC-USD) and press Enter to add it.</p>
+        </div>
+        <div class="empty-portfolio" hidden>
+          <p class="empty-title">No positions yet.</p>
+          <p>Turn off portfolio mode (briefcase button), click a symbol and enter its quantity under Position.</p>
+        </div>
       </div>
       <div class="rows" role="list" aria-label="Watchlist"></div>`;
     this.list = this.root.querySelector(".rows")!;
     this.empty = this.root.querySelector(".empty")!;
+    this.emptyWatch = this.root.querySelector(".empty-watch")!;
+    this.emptyPortfolio = this.root.querySelector(".empty-portfolio")!;
     this.list.addEventListener("keydown", (e) => this.onKey(e));
     this.list.addEventListener("click", (e) => this.onClick(e));
     this.bindDrag();
@@ -95,9 +110,15 @@ export class Watchlist {
     return new Set(this.rows.map((r) => r.item.symbol));
   }
 
-  render(rows: DisplayRow[]): void {
+  /** In portfolio mode only the symbols with a position are listed, with their value. */
+  render(allRows: DisplayRow[], portfolio = false): void {
+    this.portfolio = portfolio;
+    const rows = portfolio ? allRows.filter((r) => r.item.holding) : allRows;
     this.rows = rows;
+    this.root.classList.toggle("portfolio", portfolio);
     this.empty.hidden = rows.length > 0;
+    this.emptyWatch.hidden = portfolio && allRows.length > 0;
+    this.emptyPortfolio.hidden = !this.emptyWatch.hidden;
     const seen = new Set<string>();
     let previous: Element | null = null;
     for (const row of rows) {
@@ -133,7 +154,7 @@ export class Watchlist {
       <div class="row-main" tabindex="0" draggable="true" aria-expanded="false">
         <div class="id">
           <div class="line1"><span class="sym"></span><span class="bell" hidden>${icon("bell")}</span><span class="badge" hidden></span><span class="badge delay" hidden>Delayed</span></div>
-          <div class="name"></div>
+          <div class="name-line"><span class="name"></span><span class="gain" hidden></span></div>
         </div>
         <div class="spark-cell"></div>
         <div class="px">
@@ -152,6 +173,7 @@ export class Watchlist {
       badge: q(".badge"),
       delay: q(".delay"),
       name: q(".name"),
+      gain: q(".gain"),
       price: q(".price .value"),
       currency: q(".currency"),
       change: q(".change"),
@@ -178,6 +200,7 @@ export class Watchlist {
       setText(view, view.change, "");
       view.badge.hidden = true;
       view.delay.hidden = true;
+      view.gain.hidden = true;
       updateSpark(view.spark, [], null);
       return;
     }
@@ -226,6 +249,7 @@ export class Watchlist {
       updateSpark(view.spark, [], null);
     }
     sparkCell.title = sparkCell.title ? `${sparkCell.title}. Click to enlarge.` : "Click to enlarge.";
+    this.updatePosition(view, row);
 
     // Brief tint when the price moves (150 ms, no repeat).
     if (view.lastPrice !== null && quote.price !== view.lastPrice) {
@@ -236,6 +260,37 @@ export class Watchlist {
     view.lastPrice = quote.price;
 
     if (view.detail) this.updateDetailInfo(view.detail, row);
+  }
+
+  /**
+   * Portfolio mode: the row shows the position's value and its change over the
+   * period instead of the price, and "quantity x price" with the total gain
+   * instead of the name.
+   */
+  private updatePosition(view: RowView, row: DisplayRow): void {
+    const quote = row.quote!;
+    const f = this.portfolio ? rowFigures(row) : null;
+    if (!f) {
+      view.gain.hidden = true;
+      return;
+    }
+    const holding = row.item.holding!;
+    setText(view, view.name, `${formatQuantity(holding.quantity)} x ${formatPrice(quote.price, quote.priceHint)}`);
+    view.name.title = `${quote.name}: ${formatQuantity(holding.quantity)} units at ${formatPrice(quote.price, quote.priceHint)} ${quote.currency}`;
+    setText(view, view.price, formatNumber(f.value, 2));
+    const label = row.period ? rangeLabel(row.period.range) : "1D";
+    if (f.change !== null && f.changePercent !== null) {
+      const dir = direction(f.change);
+      setText(view, view.change, `${arrow(dir)} ${formatSigned(f.change, 2)} (${formatSigned(f.changePercent, 2)}%)`);
+      view.change.title = `Value change over ${label}`;
+      view.el.dataset.dir = dir;
+    }
+    view.gain.hidden = f.gain === null;
+    if (f.gain !== null && f.gainPercent !== null) {
+      setText(view, view.gain, `${formatSigned(f.gainPercent, 1)}%`);
+      view.gain.dataset.dir = direction(f.gain);
+      view.gain.title = `Total gain ${formatSigned(f.gain, 2)} ${quote.currency} against an average cost of ${formatPrice(holding.unitCost!, quote.priceHint)}`;
+    }
   }
 
   // Detail panel ---------------------------------------------------------
@@ -271,6 +326,18 @@ export class Watchlist {
     d.className = "detail";
     d.innerHTML = `
       <dl class="facts"></dl>
+      <div class="position">
+        <div class="alerts-head"><span class="label">Position</span></div>
+        <div class="position-fields">
+          <label class="pos-field"><span>Quantity</span><input type="text" inputmode="decimal" class="pos-qty" placeholder="0" /></label>
+          <label class="pos-field"><span>Average cost <span class="pos-currency"></span></span><input type="text" inputmode="decimal" class="pos-cost" placeholder="Optional" /></label>
+        </div>
+        <div class="alert-actions">
+          <button type="button" class="button primary save-position" hidden>Save position</button>
+          <button type="button" class="button clear-position" hidden>Clear position</button>
+          <span class="position-message" role="status"></span>
+        </div>
+      </div>
       <div class="alerts">
         <div class="alerts-head"><span class="label">Alerts</span></div>
         <div class="alert-rules"></div>
@@ -284,6 +351,7 @@ export class Watchlist {
         <button type="button" class="button open-chart">Open chart</button>
         <button type="button" class="button danger remove">Remove ${row.item.symbol}</button>
       </div>`;
+    this.bindPosition(d, row);
     const rules = d.querySelector<HTMLElement>(".alert-rules")!;
     const save = d.querySelector<HTMLButtonElement>(".save-alerts")!;
     const message = d.querySelector<HTMLElement>(".alert-message")!;
@@ -308,6 +376,76 @@ export class Watchlist {
     d.querySelector(".remove")!.addEventListener("click", () => void this.remove(row.item.symbol));
     this.updateDetailInfo(d, row);
     return d;
+  }
+
+  private bindPosition(d: HTMLElement, row: Row): void {
+    const symbol = row.item.symbol;
+    const qty = d.querySelector<HTMLInputElement>(".pos-qty")!;
+    const cost = d.querySelector<HTMLInputElement>(".pos-cost")!;
+    const save = d.querySelector<HTMLButtonElement>(".save-position")!;
+    const clear = d.querySelector<HTMLButtonElement>(".clear-position")!;
+    const message = d.querySelector<HTMLElement>(".position-message")!;
+    d.querySelector(".pos-currency")!.textContent = row.quote ? `(${row.quote.currency})` : "";
+    const holding = row.item.holding;
+    if (holding) {
+      qty.value = String(holding.quantity);
+      cost.value = holding.unitCost === null ? "" : String(holding.unitCost);
+    }
+    clear.hidden = !holding;
+    const say = (text: string, error = false) => {
+      message.textContent = text;
+      message.classList.toggle("error-text", error);
+    };
+    const dirty = () => {
+      save.hidden = false;
+      say("");
+    };
+    qty.addEventListener("input", dirty);
+    cost.addEventListener("input", dirty);
+    const submit = async () => {
+      const quantity = parseAmount(qty.value);
+      const unitCost = parseAmount(cost.value);
+      if (quantity === null || Number.isNaN(quantity) || quantity <= 0) {
+        say("Enter a quantity greater than zero, for example 12 or 0.5.", true);
+        qty.focus();
+        return;
+      }
+      if (Number.isNaN(unitCost) || (unitCost !== null && unitCost < 0)) {
+        say("Enter an average cost of zero or more, or leave it empty.", true);
+        cost.focus();
+        return;
+      }
+      const next: Holding = { quantity, unitCost };
+      try {
+        await this.api.setHolding(symbol, next);
+        save.hidden = true;
+        clear.hidden = false;
+        say("Position saved.");
+      } catch (err) {
+        say(String(err), true);
+      }
+    };
+    save.addEventListener("click", () => void submit());
+    for (const input of [qty, cost]) {
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          void submit();
+        }
+      });
+    }
+    clear.addEventListener("click", async () => {
+      try {
+        await this.api.setHolding(symbol, null);
+        qty.value = "";
+        cost.value = "";
+        save.hidden = true;
+        clear.hidden = true;
+        say("Position cleared.");
+      } catch (err) {
+        say(String(err), true);
+      }
+    });
   }
 
   private noAlerts(): HTMLElement {
@@ -404,6 +542,15 @@ export class Watchlist {
       }
       entries.push(["Market", `${q.exchange}, ${marketLabel(q.marketState)}${q.delayedMinutes ? `, delayed ${q.delayedMinutes} min` : ""}`]);
       entries.push(["Last trade", formatTime(q.marketTime)]);
+      // The position, whatever the mode, once one is saved.
+      const f = rowFigures(row);
+      if (f) {
+        entries.push(["Market value", `${formatNumber(f.value, 2)} ${q.currency}`]);
+        if (f.cost !== null && f.gain !== null && f.gainPercent !== null) {
+          entries.push(["Cost basis", `${formatNumber(f.cost, 2)} ${q.currency}`]);
+          entries.push(["Total gain", `${formatSigned(f.gain, 2)} (${formatSigned(f.gainPercent, 2)}%)`]);
+        }
+      }
     } else {
       entries.push(["Status", row.error ?? "Waiting for the first update"]);
     }
