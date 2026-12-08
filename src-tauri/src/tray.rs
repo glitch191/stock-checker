@@ -2,7 +2,7 @@
 //! up / down / neutral icon state.
 
 use crate::state::{lock, AppState};
-use crate::window;
+use crate::{autostart, window};
 use std::sync::{Arc, Mutex};
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
@@ -65,7 +65,8 @@ pub fn create(app: &AppHandle, state: &Arc<AppState>) -> tauri::Result<()> {
     let pin = CheckMenuItem::with_id(app, "pin", "Pin window", true, pinned, None::<&str>)?;
     let refresh = MenuItem::with_id(app, "refresh", "Refresh now", true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
-    let autostart = CheckMenuItem::with_id(app, "autostart", "Start with Windows", true, autostart_on, None::<&str>)?;
+    let autostart_label = if autostart::AVAILABLE { "Start with Windows" } else { "Start with Windows (installed app only)" };
+    let autostart = CheckMenuItem::with_id(app, "autostart", autostart_label, autostart::AVAILABLE, autostart_on, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
@@ -123,7 +124,10 @@ fn on_menu(app: &AppHandle, id: &str) {
 
 pub fn set_autostart(app: &AppHandle, enabled: bool) -> bool {
     let launcher = app.autolaunch();
-    let _ = if enabled { launcher.enable() } else { launcher.disable() };
+    // A development build would point the entry to itself: leave it as it is.
+    if autostart::AVAILABLE {
+        let _ = if enabled { launcher.enable() } else { launcher.disable() };
+    }
     let actual = launcher.is_enabled().unwrap_or(false);
     if let Some(menu) = app.try_state::<TrayMenu>() {
         let _ = menu.autostart.set_checked(actual);
