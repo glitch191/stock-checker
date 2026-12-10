@@ -56,6 +56,7 @@ pub fn add_symbol(item: WatchItem, app: AppHandle, state: AppStateRef<'_>) -> Re
             return Err(format!("The watchlist is limited to {MAX_SYMBOLS} symbols. Remove one to add another."));
         }
         settings.watchlist.push(WatchItem { alerts: Vec::new(), holding: None, ..item });
+        settings.sort_watchlist();
     }
     changed(&app, &state);
     state.request_refresh();
@@ -66,20 +67,6 @@ pub fn add_symbol(item: WatchItem, app: AppHandle, state: AppStateRef<'_>) -> Re
 pub fn remove_symbol(symbol: String, app: AppHandle, state: AppStateRef<'_>) {
     lock(&state.settings).watchlist.retain(|i| i.symbol != symbol);
     lock(&state.quotes).remove(&symbol);
-    changed(&app, &state);
-}
-
-#[tauri::command]
-pub fn move_symbol(symbol: String, to_index: usize, app: AppHandle, state: AppStateRef<'_>) {
-    {
-        let mut settings = lock(&state.settings);
-        let list = &mut settings.watchlist;
-        if let Some(from) = list.iter().position(|i| i.symbol == symbol) {
-            let item = list.remove(from);
-            let to = to_index.min(list.len());
-            list.insert(to, item);
-        }
-    }
     changed(&app, &state);
 }
 
