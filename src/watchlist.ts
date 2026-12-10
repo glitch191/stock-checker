@@ -1,5 +1,6 @@
 // The watchlist: one compact row per symbol, updated in place, with a detail
-// panel (day range, alerts, remove) and reordering by drag or keyboard.
+// panel (day range, position, alerts, remove). Rows follow the watchlist,
+// which the backend keeps in alphabetical order of symbol.
 
 import type { Api } from "./api";
 import {
@@ -60,7 +61,6 @@ export class Watchlist {
   private views = new Map<string, RowView>();
   private rows: DisplayRow[] = [];
   private expanded: string | null = null;
-  private dragSymbol: string | null = null;
   private portfolio = false;
   private readonly emptyWatch: HTMLElement;
   private readonly emptyPortfolio: HTMLElement;
@@ -91,7 +91,6 @@ export class Watchlist {
     this.emptyPortfolio = this.root.querySelector(".empty-portfolio")!;
     this.list.addEventListener("keydown", (e) => this.onKey(e));
     this.list.addEventListener("click", (e) => this.onClick(e));
-    this.bindDrag();
   }
 
   get hasExpanded(): boolean {
@@ -151,7 +150,7 @@ export class Watchlist {
     el.dataset.symbol = symbol;
     el.setAttribute("role", "listitem");
     el.innerHTML = `
-      <div class="row-main" tabindex="0" draggable="true" aria-expanded="false">
+      <div class="row-main" tabindex="0" aria-expanded="false">
         <div class="id">
           <div class="line1"><span class="sym"></span><span class="bell" hidden>${icon("bell")}</span><span class="badge" hidden></span><span class="badge delay" hidden>Delayed</span></div>
           <div class="name-line"><span class="name"></span><span class="gain" hidden></span></div>
@@ -591,15 +590,7 @@ export class Watchlist {
     const symbol = this.rowOf(e.target);
     if (!symbol || (e.target as HTMLElement).classList.contains("row-main") === false) return;
     const index = this.rows.findIndex((r) => r.item.symbol === symbol);
-    if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
-      e.preventDefault();
-      const to = index + (e.key === "ArrowUp" ? -1 : 1);
-      if (to >= 0 && to < this.rows.length) {
-        void this.api.moveSymbol(symbol, to).then(() => {
-          window.setTimeout(() => this.views.get(symbol)?.main.focus(), 0);
-        });
-      }
-    } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
       e.preventDefault();
       const next = this.rows[index + (e.key === "ArrowUp" ? -1 : 1)];
       if (next) this.views.get(next.item.symbol)?.main.focus();
@@ -610,45 +601,5 @@ export class Watchlist {
       e.preventDefault();
       void this.remove(symbol);
     }
-  }
-
-  private bindDrag(): void {
-    this.list.addEventListener("dragstart", (e) => {
-      this.dragSymbol = this.rowOf(e.target);
-      if (!this.dragSymbol || !e.dataTransfer) return;
-      e.dataTransfer.effectAllowed = "move";
-      e.dataTransfer.setData("text/plain", this.dragSymbol);
-      this.views.get(this.dragSymbol)?.el.classList.add("dragging");
-    });
-    this.list.addEventListener("dragover", (e) => {
-      if (!this.dragSymbol) return;
-      e.preventDefault();
-      const target = (e.target as HTMLElement).closest<HTMLElement>(".row");
-      this.list.querySelectorAll(".drop-before, .drop-after").forEach((el) => el.classList.remove("drop-before", "drop-after"));
-      if (target && target.dataset.symbol !== this.dragSymbol) {
-        const rect = target.getBoundingClientRect();
-        target.classList.add(e.clientY < rect.top + rect.height / 2 ? "drop-before" : "drop-after");
-      }
-    });
-    this.list.addEventListener("drop", (e) => {
-      e.preventDefault();
-      const target = this.list.querySelector<HTMLElement>(".drop-before, .drop-after");
-      const symbol = this.dragSymbol;
-      if (target && symbol) {
-        const order = this.rows.map((r) => r.item.symbol).filter((s) => s !== symbol);
-        let to = order.indexOf(target.dataset.symbol!);
-        if (target.classList.contains("drop-after")) to += 1;
-        void this.api.moveSymbol(symbol, to);
-      }
-      this.endDrag();
-    });
-    this.list.addEventListener("dragend", () => this.endDrag());
-  }
-
-  private endDrag(): void {
-    this.list.querySelectorAll(".drop-before, .drop-after, .dragging").forEach((el) =>
-      el.classList.remove("drop-before", "drop-after", "dragging"),
-    );
-    this.dragSymbol = null;
   }
 }

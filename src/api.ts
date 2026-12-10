@@ -21,7 +21,6 @@ export interface Api {
   getHistory(symbol: string, range: ChartRange, detail?: boolean): Promise<History>;
   addSymbol(item: WatchItem): Promise<void>;
   removeSymbol(symbol: string): Promise<void>;
-  moveSymbol(symbol: string, toIndex: number): Promise<void>;
   setAlerts(symbol: string, rules: AlertInput[]): Promise<void>;
   setHolding(symbol: string, holding: Holding | null): Promise<void>;
   updateSettings(patch: SettingsPatch): Promise<void>;
@@ -51,7 +50,6 @@ async function createTauriApi(): Promise<Api> {
     getHistory: (symbol, range, detail = false) => invoke("get_history", { symbol, range, detail }),
     addSymbol: (item) => invoke("add_symbol", { item }),
     removeSymbol: (symbol) => invoke("remove_symbol", { symbol }),
-    moveSymbol: (symbol, toIndex) => invoke("move_symbol", { symbol, toIndex }),
     setAlerts: (symbol, rules) => invoke("set_alerts", { symbol, rules }),
     setHolding: (symbol, holding) => invoke("set_holding", { symbol, holding }),
     updateSettings: (patch) => invoke("update_settings", { patch }),

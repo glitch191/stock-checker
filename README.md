@@ -58,7 +58,7 @@ Requirements: Windows 10 or 11 (64-bit) with the Microsoft Edge WebView2 runtime
 - Left-click the tray icon to open or close the window; right-click for the menu (Show/Hide, Pin window, Refresh now, Settings, Start with Windows, Quit).
 - Type in the search field (Ctrl + F or `/`), then press Enter or click a result to add it.
 - Pick a period with the buttons under the market breadth bar (1D to All). The choice is remembered.
-- Click a row (or press Enter on it) to see the day and period ranges, enter a position (quantity and average cost), edit alerts, open the large chart or remove the symbol. Reorder rows by dragging them, or with Alt + Up and Alt + Down. Delete removes the focused row.
+- Click a row (or press Enter on it) to see the day and period ranges, enter a position (quantity and average cost), edit alerts, open the large chart or remove the symbol. Delete removes the focused row. Symbols are listed in alphabetical order, in the window and in the tray tooltip.
 - Click the briefcase button to switch between the watchlist and portfolio mode. The choice is remembered.
 - Click a row's small chart to open the large one. Move the pointer over it, or use Left and Right (Shift for bigger steps, Home and End for the ends). Escape or Back returns to the watchlist.
 - Ctrl + plus, Ctrl + minus and Ctrl + mouse wheel change the zoom; Ctrl + 0 returns to 125 %.
@@ -103,7 +103,7 @@ Measured on the release build in demo mode, window hidden, 30 seconds: about 0.1
 ```
 src/                    Interface (TypeScript, no framework)
   main.ts               Window layout, views, keyboard shortcuts, zoom, sizing
-  watchlist.ts          Rows, detail panel, position and alerts editors, reordering
+  watchlist.ts          Rows, detail panel, position and alerts editors
   portfolio.ts          Position values, gains and totals per currency
   periods.ts            Period choices, history cache, change over a period
   chartView.ts          Large chart with pointer and keyboard readout

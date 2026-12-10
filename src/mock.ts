@@ -116,6 +116,11 @@ function makeHistory(quote: Quote, range: ChartRange, detail = false): History {
   return { symbol: quote.symbol, range, referencePrice: points[0][1], points };
 }
 
+/** Same order as the backend: alphabetical by symbol. */
+function sortBySymbol(list: WatchItem[]): void {
+  list.sort((a, b) => (a.symbol.toUpperCase() < b.symbol.toUpperCase() ? -1 : a.symbol.toUpperCase() > b.symbol.toUpperCase() ? 1 : 0));
+}
+
 function watchItem(inst: Instrument, symbol = inst.symbol): WatchItem {
   return { symbol, name: inst.name, exchange: inst.exchange, kind: inst.kind, alerts: [] };
 }
@@ -139,6 +144,7 @@ export function createMockApi(): Api {
     items.push(item);
     quotes.set(symbol, { ...makeQuote(inst, i), symbol });
   }
+  sortBySymbol(items);
   const settings = {
     version: 1,
     watchlist: items,
@@ -198,19 +204,13 @@ export function createMockApi(): Api {
       if (settings.watchlist.some((i) => i.symbol === item.symbol)) throw `${item.symbol} is already in your watchlist.`;
       if (settings.watchlist.length >= 30) throw "The watchlist is limited to 30 symbols. Remove one to add another.";
       settings.watchlist.push({ ...item, alerts: [] });
+      sortBySymbol(settings.watchlist);
       const inst = INSTRUMENTS.find((i) => i.symbol === item.symbol);
       if (inst) quotes.set(item.symbol, makeQuote(inst, settings.watchlist.length));
       changed();
     },
     removeSymbol: async (symbol) => {
       settings.watchlist = settings.watchlist.filter((i) => i.symbol !== symbol);
-      changed();
-    },
-    moveSymbol: async (symbol, toIndex) => {
-      const from = settings.watchlist.findIndex((i) => i.symbol === symbol);
-      if (from < 0) return;
-      const [item] = settings.watchlist.splice(from, 1);
-      settings.watchlist.splice(Math.min(toIndex, settings.watchlist.length), 0, item);
       changed();
     },
     setHolding: async (symbol, holding) => {

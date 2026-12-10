@@ -91,12 +91,19 @@ impl Settings {
         self.watchlist
             .retain(|item| !item.symbol.trim().is_empty() && seen.insert(item.symbol.to_uppercase()));
         self.watchlist.truncate(MAX_SYMBOLS);
+        self.sort_watchlist();
         for item in &mut self.watchlist {
             item.alerts.retain(|r| r.value.is_finite());
             if item.holding.is_some_and(|h| !h.is_valid()) {
                 item.holding = None;
             }
         }
+    }
+
+/// The watchlist is always in alphabetical order of symbol, so the window and
+    /// the tray tooltip list the symbols in the same order.
+    pub fn sort_watchlist(&mut self) {
+        self.watchlist.sort_by_cached_key(|i| i.symbol.to_uppercase());
     }
 
     pub fn next_alert_id(&self) -> u64 {
@@ -215,6 +222,15 @@ mod tests {
         assert_eq!(s.zoom, 2.0);
         assert_eq!(s.watchlist.len(), MAX_SYMBOLS);
         assert_eq!(s.watchlist[1].symbol, "MSFT");
+    }
+
+    #[test]
+    fn sanitize_sorts_by_symbol() {
+        let mut s = Settings::default();
+        s.watchlist = vec![item("SHOP.TO"), item("btc-usd"), item("AAPL"), item("NVDA")];
+        s.sanitize();
+        let order: Vec<&str> = s.watchlist.iter().map(|i| i.symbol.as_str()).collect();
+        assert_eq!(order, ["AAPL", "btc-usd", "NVDA", "SHOP.TO"]);
     }
 
     #[test]

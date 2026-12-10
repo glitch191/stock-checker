@@ -64,7 +64,6 @@ pub fn run() {
             commands::get_history,
             commands::add_symbol,
             commands::remove_symbol,
-            commands::move_symbol,
             commands::set_alerts,
             commands::set_holding,
             commands::update_settings,
